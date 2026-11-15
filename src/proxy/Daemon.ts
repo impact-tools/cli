@@ -36,12 +36,16 @@ const message = (error: unknown, fallback: string) => (error instanceof Protocol
 /** The installed editor's descriptor directory and version, read without running it. */
 const installedCursor = () => {
   const executable = findExecutable("cursor");
-  if (!executable) throw new ProtocolError("unavailable", "Install Cursor Desktop, or set IMPACT_CURSOR_BIN for impact proxy start.");
+  if (!executable)
+    throw new ProtocolError("unavailable", "Install Cursor Desktop, or set IMPACT_CURSOR_BIN for impact proxy start.");
   let directory: string;
   try {
     directory = resolveCursorApp(executable);
   } catch {
-    throw new ProtocolError("unavailable", "Cannot find Cursor's protocol descriptors. Set IMPACT_CURSOR_APP_DIR for impact proxy start.");
+    throw new ProtocolError(
+      "unavailable",
+      "Cannot find Cursor's protocol descriptors. Set IMPACT_CURSOR_APP_DIR for impact proxy start.",
+    );
   }
   let release: string | undefined;
   for (const base of [join(directory, "Contents/Resources/app"), join(directory, "resources/app"), directory]) {
@@ -90,7 +94,9 @@ interface CursorBackend {
 export const serveProxy = Effect.fn("serveProxy")(function* () {
   let shutdown!: () => void;
   const setup = yield* requireSetup;
-  const stopped = new Promise<void>((resolve) => { shutdown = resolve; });
+  const stopped = new Promise<void>((resolve) => {
+    shutdown = resolve;
+  });
   const context = yield* Effect.context<FileSystem.FileSystem>();
   const credentialState = { bootstrap: !existsSync(configFile()) };
   const login = fresh(() =>
@@ -109,7 +115,9 @@ export const serveProxy = Effect.fn("serveProxy")(function* () {
     const id = loginId(connection);
     let pending = identities.get(id);
     if (!pending) {
-      pending = impactJson(connection, "/v1/usage", AbortSignal.timeout(20_000)).then((body) => readIdentity(body).account);
+      pending = impactJson(connection, "/v1/usage", AbortSignal.timeout(20_000)).then(
+        (body) => readIdentity(body).account,
+      );
       identities.set(id, pending);
       pending.catch(() => identities.delete(id));
     }
@@ -126,11 +134,19 @@ export const serveProxy = Effect.fn("serveProxy")(function* () {
     const previous = cursor;
     const backend = (async (): Promise<CursorBackend> => {
       const wire = await CursorWire.load(app.directory).catch(() => {
-        throw new ProtocolError("unavailable", "Cannot read this Cursor build's protocol descriptors. Set IMPACT_CURSOR_APP_DIR for impact proxy start.");
+        throw new ProtocolError(
+          "unavailable",
+          "Cannot read this Cursor build's protocol descriptors. Set IMPACT_CURSOR_APP_DIR for impact proxy start.",
+        );
       });
-      const { account, models } = await CursorAccount.load(connection, AbortSignal.timeout(30_000), sessionKey).catch(() => {
-        throw new ProtocolError("unavailable", "Impact must return an account and enabled models. Check impact status.");
-      });
+      const { account, models } = await CursorAccount.load(connection, AbortSignal.timeout(30_000), sessionKey).catch(
+        () => {
+          throw new ProtocolError(
+            "unavailable",
+            "Impact must return an account and enabled models. Check impact status.",
+          );
+        },
+      );
       const native = createCursorNative(connection, account, models, wire, { persistent: true });
       return { account, models, native, version: wire.clientVersion };
     })();
@@ -138,7 +154,10 @@ export const serveProxy = Effect.fn("serveProxy")(function* () {
     backend.then(
       (loaded) => {
         ready = { key, backend: loaded };
-        void previous?.backend.then((old) => old.native.close(), () => {});
+        void previous?.backend.then(
+          (old) => old.native.close(),
+          () => {},
+        );
       },
       () => {
         if (cursor?.backend === backend) cursor = previous;
@@ -147,7 +166,13 @@ export const serveProxy = Effect.fn("serveProxy")(function* () {
     return backend;
   };
   yield* Effect.addFinalizer(() =>
-    Effect.promise(() => cursor?.backend.then((backend) => backend.native.close(), () => {}) ?? Promise.resolve()),
+    Effect.promise(
+      () =>
+        cursor?.backend.then(
+          (backend) => backend.native.close(),
+          () => {},
+        ) ?? Promise.resolve(),
+    ),
   );
 
   const handler: NativeHandler = (request, response, host, proxyContext) => {
@@ -155,7 +180,11 @@ export const serveProxy = Effect.fn("serveProxy")(function* () {
       (backend) => backend.native.handler(request, response, host, proxyContext),
       (error) => {
         request.resume();
-        failCursorRequest(request, response, error instanceof ProtocolError ? error : new ProtocolError("unavailable", "Cannot reach Impact."));
+        failCursorRequest(
+          request,
+          response,
+          error instanceof ProtocolError ? error : new ProtocolError("unavailable", "Cannot reach Impact."),
+        );
       },
     );
   };
@@ -199,12 +228,10 @@ export const serveProxy = Effect.fn("serveProxy")(function* () {
     const answer =
       path === STATUS_PATH
         ? status()
-        : cursorBackend().then(
-            ({ account, models }): CursorSession => ({
-              account: { id: account.id, email: account.email, token: account.token, refreshToken: account.refreshToken },
-              modelIds: models.map((model) => model.id),
-            }),
-          );
+        : cursorBackend().then(({ account, models }): CursorSession => ({
+            account: { id: account.id, email: account.email, token: account.token, refreshToken: account.refreshToken },
+            modelIds: models.map((model) => model.id),
+          }));
     answer.then(
       (body) => json(response, 200, body),
       (error) => json(response, 503, { error: message(error, "Cannot prepare the Cursor session.") }),
@@ -212,14 +239,27 @@ export const serveProxy = Effect.fn("serveProxy")(function* () {
     return true;
   };
 
-  const ide = setup.antigravityIde ? createAntigravityIde({ key: setup.config.sessionKey, directory: setup.paths.directory, login, identity }) : undefined;
-  yield* cursorHttpsProxy(handler, { port: setup.config.port, tls: setup.tls, credentials: setup.config, control,
-    ...(ide && setup.antigravityIde ? { additional: { hosts: IDE_PROXY_HOSTS, tls: setup.antigravityIde.tls, handler: ide.handle } } : {}),
+  const ide = setup.antigravityIde
+    ? createAntigravityIde({ key: setup.config.sessionKey, directory: setup.paths.directory, login, identity })
+    : undefined;
+  yield* cursorHttpsProxy(handler, {
+    port: setup.config.port,
+    tls: setup.tls,
+    credentials: setup.config,
+    control,
+    ...(ide && setup.antigravityIde
+      ? { additional: { hosts: IDE_PROXY_HOSTS, tls: setup.antigravityIde.tls, handler: ide.handle } }
+      : {}),
   });
-  const antigravity = setup.codex ? createAntigravityBridge({
-    origin: `https://127.0.0.1:${setup.codex.port}`, ca: setup.paths.codexCa, key: setup.config.sessionKey,
-    directory: setup.paths.directory, login,
-  }) : undefined;
+  const antigravity = setup.codex
+    ? createAntigravityBridge({
+        origin: `https://127.0.0.1:${setup.codex.port}`,
+        ca: setup.paths.codexCa,
+        key: setup.config.sessionKey,
+        directory: setup.paths.directory,
+        login,
+      })
+    : undefined;
   if (antigravity) yield* Effect.addFinalizer(() => Effect.promise(() => antigravity.close()));
   if (setup.codex)
     yield* codexProxy(
@@ -232,11 +272,17 @@ export const serveProxy = Effect.fn("serveProxy")(function* () {
         });
         return { connection, accountId: account.id };
       },
-      { tls: setup.codex.tls, port: setup.codex.port, prefix: setup.codex.prefix,
-        fallback: antigravity && { upgrade: antigravity.upgrade, handle(request, response) {
-          if (ide && request.url?.split("?")[0] === IDE_SESSION) return ide.handle(request, response, "");
-          antigravity.handle(request, response);
-        } },
+      {
+        tls: setup.codex.tls,
+        port: setup.codex.port,
+        prefix: setup.codex.prefix,
+        fallback: antigravity && {
+          upgrade: antigravity.upgrade,
+          handle(request, response) {
+            if (ide && request.url?.split("?")[0] === IDE_SESSION) return ide.handle(request, response, "");
+            antigravity.handle(request, response);
+          },
+        },
       },
     );
   yield* Console.log(

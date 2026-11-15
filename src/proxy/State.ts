@@ -4,12 +4,13 @@ import { existsSync } from "node:fs";
 import { chmod, mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { join } from "node:path";
-import { loopbackCertificate } from "../clients/codex/Tls.ts";
+
 import { ideCertificate } from "../clients/antigravity/Tls.ts";
+import { loopbackCertificate } from "../clients/codex/Tls.ts";
 import { certificateSpki, CURSOR_CERTIFICATE_NAMES, type ProxyTls } from "../clients/cursor/HttpsProxy.ts";
 import { configDirectory } from "../config/Credentials.ts";
-import { certificateValidity, issueCertificatePair } from "../tls/Issue.ts";
 import { CliError } from "../Errors.ts";
+import { certificateValidity, issueCertificatePair } from "../tls/Issue.ts";
 
 export const proxyPaths = () => {
   const directory = join(configDirectory(), "proxy");
@@ -61,7 +62,11 @@ export interface ProxySetup {
   readonly ca: X509Certificate;
   readonly certificate: X509Certificate;
   readonly codex?: CodexSetup;
-  readonly antigravityIde?: { readonly tls: ProxyTls; readonly ca: X509Certificate; readonly certificate: X509Certificate };
+  readonly antigravityIde?: {
+    readonly tls: ProxyTls;
+    readonly ca: X509Certificate;
+    readonly certificate: X509Certificate;
+  };
 }
 
 const der = (key: ReturnType<typeof createPublicKey>) => key.export({ type: "spki", format: "der" });
@@ -86,14 +91,28 @@ const load = async (paths: ProxyPaths): Promise<ProxySetup | undefined> => {
   const config = readConfig(await readFile(paths.config, "utf8"));
   const cursor = await loadPair(paths.ca, paths.certificate, paths.key);
   const codex = config.codex && (await loadPair(paths.codexCa, paths.codexCertificate, paths.codexKey));
-  const ide = config.antigravityIde && await loadPair(paths.antigravityCa, paths.antigravityCertificate, paths.antigravityKey);
+  const ide =
+    config.antigravityIde && (await loadPair(paths.antigravityCa, paths.antigravityCertificate, paths.antigravityKey));
   return {
     paths,
     config,
     tls: { key: cursor.key, cert: cursor.cert, spki: certificateSpki(cursor.cert), certificateFile: paths.ca },
     ca: cursor.ca,
     certificate: cursor.certificate,
-    ...(ide ? { antigravityIde: { ca: ide.ca, certificate: ide.certificate, tls: { key: ide.key, cert: ide.cert, spki: certificateSpki(ide.cert), certificateFile: paths.antigravityCa } } } : {}),
+    ...(ide
+      ? {
+          antigravityIde: {
+            ca: ide.ca,
+            certificate: ide.certificate,
+            tls: {
+              key: ide.key,
+              cert: ide.cert,
+              spki: certificateSpki(ide.cert),
+              certificateFile: paths.antigravityCa,
+            },
+          },
+        }
+      : {}),
     ...(config.codex && codex
       ? {
           codex: {
@@ -113,7 +132,9 @@ export const readProxySetup = Effect.suspend(() => {
   return Effect.tryPromise({
     try: () => load(paths),
     catch: () =>
-      new CliError({ message: `The Impact proxy files in ${paths.directory} are damaged. Run impact proxy setup --force.` }),
+      new CliError({
+        message: `The Impact proxy files in ${paths.directory} are damaged. Run impact proxy setup --force.`,
+      }),
   });
 });
 
@@ -121,7 +142,9 @@ export const requireSetup = readProxySetup.pipe(
   Effect.flatMap((setup) =>
     setup
       ? Effect.succeed(setup)
-      : Effect.fail(new CliError({ message: "The Impact proxy is not set up. Run impact proxy setup, then impact proxy start." })),
+      : Effect.fail(
+          new CliError({ message: "The Impact proxy is not set up. Run impact proxy setup, then impact proxy start." }),
+        ),
   ),
 );
 
@@ -161,12 +184,17 @@ const TEN_YEARS = 10 * 365 * 86400_000;
 const DEFAULT_PORTS = Array.from({ length: 20 }, (_, index) => 17_420 + index);
 
 const freePort = async (requested: number | undefined, taken: readonly number[] = []) => {
-  for (const candidate of requested === undefined ? DEFAULT_PORTS.filter((port) => !taken.includes(port)) : [requested]) {
+  for (const candidate of requested === undefined
+    ? DEFAULT_PORTS.filter((port) => !taken.includes(port))
+    : [requested]) {
     const port = await available(candidate);
     if (port !== undefined) return port;
   }
   throw new CliError({
-    message: requested === undefined ? "Ports 17420-17439 are in use. Choose one with --port." : `Port ${requested} is in use. Choose another with --port.`,
+    message:
+      requested === undefined
+        ? "Ports 17420-17439 are in use. Choose one with --port."
+        : `Port ${requested} is in use. Choose another with --port.`,
   });
 };
 
@@ -239,9 +267,10 @@ const generate = async (paths: ProxyPaths, requestedPort: number | undefined) =>
 /** Adds what a setup from an earlier version lacks; the Cursor certificate and login stay unchanged. */
 const complete = async (setup: ProxySetup) => {
   if (setup.codex && setup.antigravityIde) return setup;
-  const config: ProxyConfig = { ...setup.config,
-    codex: setup.config.codex ?? await writeCodex(setup.paths, [setup.config.port]),
-    antigravityIde: setup.config.antigravityIde ?? await writeIde(setup.paths),
+  const config: ProxyConfig = {
+    ...setup.config,
+    codex: setup.config.codex ?? (await writeCodex(setup.paths, [setup.config.port])),
+    antigravityIde: setup.config.antigravityIde ?? (await writeIde(setup.paths)),
   };
   await writePrivate(setup.paths.config, `${JSON.stringify(config, null, 2)}\n`);
   const completed = await load(setup.paths);
@@ -253,7 +282,9 @@ export const completeProxySetup = (setup: ProxySetup) =>
   Effect.tryPromise({
     try: () => complete(setup),
     catch: (error) =>
-      error instanceof CliError ? error : new CliError({ message: `Cannot write the Impact proxy files to ${setup.paths.directory}.` }),
+      error instanceof CliError
+        ? error
+        : new CliError({ message: `Cannot write the Impact proxy files to ${setup.paths.directory}.` }),
   });
 
 export const createProxySetup = (port?: number) =>
@@ -262,6 +293,8 @@ export const createProxySetup = (port?: number) =>
     return Effect.tryPromise({
       try: () => generate(paths, port),
       catch: (error) =>
-        error instanceof CliError ? error : new CliError({ message: `Cannot write the Impact proxy files to ${paths.directory}.` }),
+        error instanceof CliError
+          ? error
+          : new CliError({ message: `Cannot write the Impact proxy files to ${paths.directory}.` }),
     });
   });

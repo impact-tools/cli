@@ -1,9 +1,9 @@
-import { readFile } from "node:fs/promises";
-import { existsSync } from "node:fs";
-import { join } from "node:path";
-import { gunzipSync } from "node:zlib";
 import * as protobuf from "@bufbuild/protobuf";
 import { proto3, type MessageType } from "@bufbuild/protobuf";
+import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { gunzipSync } from "node:zlib";
 
 const MAX_FRAME = 16 * 1024 * 1024;
 type Ref = { symbol: string };
@@ -29,8 +29,7 @@ class LiteralParser {
       while (this.source[this.offset] !== end) {
         if (array) result.push(this.value());
         else {
-          const key =
-            this.source[this.offset] === '"' ? this.value() : this.identifier();
+          const key = this.source[this.offset] === '"' ? this.value() : this.identifier();
           this.expect(":");
           result[key] = this.value();
         }
@@ -47,8 +46,7 @@ class LiteralParser {
       while (this.offset < this.source.length) {
         const next = this.source[this.offset++];
         if (next === "\\") this.offset++;
-        else if (next === '"')
-          return JSON.parse(this.source.slice(start, this.offset));
+        else if (next === '"') return JSON.parse(this.source.slice(start, this.offset));
       }
       throw new Error("Unterminated descriptor string");
     }
@@ -57,9 +55,7 @@ class LiteralParser {
       return !this.value();
     }
     // Bundles may emit large field numbers in exponent notation, e.g. no:1e3.
-    const number = /^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/.exec(
-      this.source.slice(this.offset),
-    );
+    const number = /^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/.exec(this.source.slice(this.offset));
     if (number) {
       this.offset += number[0].length;
       return Number(number[0]);
@@ -68,8 +64,7 @@ class LiteralParser {
     if (this.source[this.offset] === ".") {
       this.offset++;
       const member = this.identifier();
-      if (member !== "getEnumType")
-        throw new Error("Unsupported descriptor expression");
+      if (member !== "getEnumType") throw new Error("Unsupported descriptor expression");
       this.expect("(");
       const ref = this.identifier();
       this.expect(")");
@@ -85,16 +80,11 @@ class LiteralParser {
     return token[0];
   }
   space() {
-    while (
-      /\s/.test(this.source[this.offset] ?? "") &&
-      this.offset < this.source.length
-    )
-      this.offset++;
+    while (/\s/.test(this.source[this.offset] ?? "") && this.offset < this.source.length) this.offset++;
   }
   expect(token: string) {
     this.space();
-    if (this.source[this.offset++] !== token)
-      throw new Error(`Expected ${token} in descriptor`);
+    if (this.source[this.offset++] !== token) throw new Error(`Expected ${token} in descriptor`);
   }
 }
 
@@ -112,16 +102,15 @@ export class CursorWire {
       existsSync(join(directory, "out/vs/workbench/workbench.desktop.main.js")),
     );
     if (!base) throw new Error("Cannot locate installed Cursor descriptors");
-    const source = await readFile(
-      join(base, "out/vs/workbench/workbench.desktop.main.js"),
-      "utf8",
-    );
+    const source = await readFile(join(base, "out/vs/workbench/workbench.desktop.main.js"), "utf8");
     const wire = CursorWire.fromBundle(source);
     try {
       const info = JSON.parse(await readFile(join(base, "package.json"), "utf8"));
       if (typeof info.version === "string" && /^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][\w.-]+)?$/.test(info.version))
         wire.clientVersion = info.version;
-    } catch { /* Descriptor fixtures and older installations may omit metadata. */ }
+    } catch {
+      /* Descriptor fixtures and older installations may omit metadata. */
+    }
     return wire;
   }
   static fromBundle(source: string): CursorWire {
@@ -131,44 +120,30 @@ export class CursorWire {
     // semantics. Use the identical pinned runtime implementations for them.
     const known = new Map<string, MessageType>();
     for (const value of Object.values(protobuf)) {
-      if (
-        typeof value === "function" &&
-        "typeName" in value &&
-        typeof value.typeName === "string"
-      )
+      if (typeof value === "function" && "typeName" in value && typeof value.typeName === "string")
         known.set(value.typeName, value as MessageType);
     }
-    for (const entry of source.matchAll(
-      /([\w$]+)\.typeName="(google\.protobuf\.[^"]+)"/g,
-    )) {
+    for (const entry of source.matchAll(/([\w$]+)\.typeName="(google\.protobuf\.[^"]+)"/g)) {
       const type = known.get(entry[2]!);
       if (type) {
         symbols.set(entry[1]!, type);
         wire.types.set(entry[2]!, type);
       }
     }
-    const aliases = Array.from(
-      source.matchAll(/(?:^|[,;{])([\w$]+)=([\w$]+)(?=[,;})])/g),
-    );
+    const aliases = Array.from(source.matchAll(/(?:^|[,;{])([\w$]+)=([\w$]+)(?=[,;})])/g));
     for (let pass = 0; pass < 3; pass++)
       for (const alias of aliases) {
         const type = symbols.get(alias[2]!);
         if (type) symbols.set(alias[1]!, type);
       }
-    const declarations: Array<{ symbol: string; name: string; fields: any[] }> =
-      [];
-    const pattern =
-      /([\w$]+)=[\w$]+\.make(MessageType|Enum)\("([^"]+)",\s*(?:\(\)=>)?/g;
+    const declarations: Array<{ symbol: string; name: string; fields: any[] }> = [];
+    const pattern = /([\w$]+)=[\w$]+\.make(MessageType|Enum)\("([^"]+)",\s*(?:\(\)=>)?/g;
     for (const match of source.matchAll(pattern)) {
       try {
-        const parser = new LiteralParser(
-          source.slice(match.index! + match[0].length),
-        );
+        const parser = new LiteralParser(source.slice(match.index! + match[0].length));
         const fields = parser.value();
-        if (!Array.isArray(fields))
-          throw new Error(`Invalid descriptor ${match[3]}`);
-        if (match[2] === "Enum")
-          symbols.set(match[1]!, proto3.makeEnumType(match[3]!, fields));
+        if (!Array.isArray(fields)) throw new Error(`Invalid descriptor ${match[3]}`);
+        if (match[2] === "Enum") symbols.set(match[1]!, proto3.makeEnumType(match[3]!, fields));
         else declarations.push({ symbol: match[1]!, name: match[3]!, fields });
       } catch {
         // Newer bundles can emit descriptor shapes the literal parser does not
@@ -179,13 +154,9 @@ export class CursorWire {
       const type = proto3.makeMessageType(declaration.name, () =>
         declaration.fields.map((field) => {
           const resolve = (ref: any) => {
-            if (!ref || typeof ref !== "object" || !("symbol" in ref))
-              return ref;
+            if (!ref || typeof ref !== "object" || !("symbol" in ref)) return ref;
             const found = symbols.get(ref.symbol);
-            if (!found)
-              throw new Error(
-                `Unresolved descriptor ${ref.symbol} in ${declaration.name}`,
-              );
+            if (!found) throw new Error(`Unresolved descriptor ${ref.symbol} in ${declaration.name}`);
             return found;
           };
           return {
@@ -206,21 +177,14 @@ export class CursorWire {
           tail,
         );
       if (!entries) continue;
-      for (const entry of entries[1]!.matchAll(
-        /name:"([^"]+)",I:([\w$]+),O:([\w$]+),kind:[\w$]+\.(\w+)/g,
-      )) {
+      for (const entry of entries[1]!.matchAll(/name:"([^"]+)",I:([\w$]+),O:([\w$]+),kind:[\w$]+\.(\w+)/g)) {
         const input = symbols.get(entry[2]!);
         const output = symbols.get(entry[3]!);
         if (input && output)
           wire.methods.set(`/${service[1]}/${entry[1]}`, {
             input: input.typeName,
             output: output.typeName,
-            kind:
-              entry[4] === "Unary"
-                ? "unary"
-                : entry[4] === "ServerStreaming"
-                  ? "server"
-                  : "bidi",
+            kind: entry[4] === "Unary" ? "unary" : entry[4] === "ServerStreaming" ? "server" : "bidi",
           });
       }
     }
@@ -230,8 +194,7 @@ export class CursorWire {
       visited.add(type.typeName);
       for (const field of type.fields.list()) {
         if (field.kind === "message") validate(field.T);
-        else if (field.kind === "map" && field.V.kind === "message")
-          validate(field.V.T);
+        else if (field.kind === "map" && field.V.kind === "message") validate(field.V.T);
       }
     };
     for (const required of [
@@ -249,9 +212,7 @@ export class CursorWire {
   }
   decode(name: string, bytes: Uint8Array, json = false): any {
     const type = this.type(name);
-    return json
-      ? type.fromJsonString(Buffer.from(bytes).toString("utf8"))
-      : type.fromBinary(bytes);
+    return json ? type.fromJsonString(Buffer.from(bytes).toString("utf8")) : type.fromBinary(bytes);
   }
   encode(name: string, value: Record<string, any>, json = false): Buffer {
     const message = new (this.type(name))(value);
@@ -264,8 +225,7 @@ export class CursorWire {
 
 export function frame(payload: Uint8Array, flags = 0): Buffer {
   if (payload.length > MAX_FRAME) throw new Error("Connect frame too large");
-  if (![0, 1, 2, 3].includes(flags))
-    throw new Error("Invalid Connect frame flags");
+  if (![0, 1, 2, 3].includes(flags)) throw new Error("Invalid Connect frame flags");
   const header = Buffer.alloc(5);
   header[0] = flags;
   header.writeUInt32BE(payload.length, 1);
@@ -278,8 +238,7 @@ export async function* decodeFrames(
   chunks: AsyncIterable<Uint8Array>,
   maxFrame = MAX_FRAME,
 ): AsyncGenerator<{ flags: number; payload: Buffer }> {
-  if (!Number.isInteger(maxFrame) || maxFrame <= 0 || maxFrame > MAX_FRAME)
-    throw new Error("Invalid frame limit");
+  if (!Number.isInteger(maxFrame) || maxFrame <= 0 || maxFrame > MAX_FRAME) throw new Error("Invalid frame limit");
   let pending = Buffer.alloc(0);
   for await (const chunk of chunks) {
     // Consume input incrementally so a large transport chunk does not become an unbounded staging buffer.
@@ -287,10 +246,7 @@ export async function* decodeFrames(
     while (offset < chunk.length) {
       const target = pending.length < 5 ? 5 : 5 + pending.readUInt32BE(1);
       const count = Math.min(target - pending.length, chunk.length - offset);
-      pending = Buffer.concat([
-        pending,
-        chunk.subarray(offset, offset + count),
-      ]);
+      pending = Buffer.concat([pending, chunk.subarray(offset, offset + count)]);
       offset += count;
       if (pending.length < 5) continue;
       const flags = pending[0]!;
@@ -298,10 +254,7 @@ export async function* decodeFrames(
       if (size > maxFrame) throw new Error("Connect frame too large");
       if (flags & ~3) throw new Error("Invalid Connect frame flags");
       if (pending.length !== 5 + size) continue;
-      const payload =
-        flags & 1
-          ? gunzipSync(pending.subarray(5), { maxOutputLength: maxFrame })
-          : pending.subarray(5);
+      const payload = flags & 1 ? gunzipSync(pending.subarray(5), { maxOutputLength: maxFrame }) : pending.subarray(5);
       yield { flags: flags & ~1, payload };
       pending = Buffer.alloc(0);
     }

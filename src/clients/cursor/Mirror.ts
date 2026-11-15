@@ -37,8 +37,7 @@ const regularFile = (path: string) => {
     return false;
   }
 };
-const readStock = (path: string) =>
-  regularFile(path) ? readFileSync(path, "utf8") : undefined;
+const readStock = (path: string) => (regularFile(path) ? readFileSync(path, "utf8") : undefined);
 /** A managed file never aliases another path; a link is replaced by a regular file. */
 const readManaged = (path: string) => {
   try {
@@ -65,8 +64,7 @@ const parseObject = (text: string | undefined): Json | undefined => {
   const value: unknown = parse(text, errors, { allowTrailingComma: true });
   return errors.length === 0 && isObject(value) ? value : undefined;
 };
-const edit = (text: string, key: string, value: unknown) =>
-  applyEdits(text, modify(text, [key], value, formatting));
+const edit = (text: string, key: string, value: unknown) => applyEdits(text, modify(text, [key], value, formatting));
 
 /**
  * Starts from the user's Cursor settings and keeps what was changed in the Impact window: keys that
@@ -85,7 +83,11 @@ const mergeSettings = (
   if (!managed) throw new Error("The managed Cursor settings.json is invalid; fix it before relaunching Impact.");
   const base =
     parseObject(lastText) ??
-    Object.fromEntries(Object.keys(stock).filter((key) => key in managed).map((key) => [key, managed[key]]));
+    Object.fromEntries(
+      Object.keys(stock)
+        .filter((key) => key in managed)
+        .map((key) => [key, managed[key]]),
+    );
   const owned = new Set(overrides.map(([key]) => key));
   let text = stockText;
   for (const key of new Set([...Object.keys(managed), ...Object.keys(base)])) {
@@ -213,7 +215,9 @@ export const mirrorCursorProfile = async (
   try {
     const saved: unknown = JSON.parse(readFileSync(statePath, "utf8"));
     if (isObject(saved))
-      state = Object.fromEntries(Object.entries(saved).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
+      state = Object.fromEntries(
+        Object.entries(saved).filter((entry): entry is [string, string] => typeof entry[1] === "string"),
+      );
   } catch {
     /* The first mirrored launch. */
   }

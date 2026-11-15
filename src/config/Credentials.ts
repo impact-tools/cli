@@ -6,7 +6,8 @@ import { CliError, mapPlatformError } from "../Errors.ts";
 import { apiKey, baseUrl, Connection, DEFAULT_BASE_URL } from "./Connection.ts";
 
 const ConnectionJson = Schema.fromJsonString(Connection);
-export const configDirectory = () => resolve(process.env.IMPACT_CONFIG_DIR ?? envPaths("impact", { suffix: "" }).config);
+export const configDirectory = () =>
+  resolve(process.env.IMPACT_CONFIG_DIR ?? envPaths("impact", { suffix: "" }).config);
 export const configFile = () => join(configDirectory(), "credentials.json");
 
 export const readConnection = Effect.gen(function* () {
@@ -42,15 +43,16 @@ export const currentConnection = Effect.gen(function* () {
  * Daemons may bootstrap once from invocation credentials, but must switch to the saved login as soon as it
  * appears and must not resurrect those stale credentials after logout.
  */
-export const daemonConnection = (state: { bootstrap: boolean }) => Effect.gen(function* () {
-  const saved = yield* readConnection;
-  if (saved) {
-    state.bootstrap = false;
-    return saved;
-  }
-  if (!state.bootstrap) return yield* new CliError({ message: "Run impact login, or set IMPACT_API_KEY." });
-  return yield* currentConnection;
-});
+export const daemonConnection = (state: { bootstrap: boolean }) =>
+  Effect.gen(function* () {
+    const saved = yield* readConnection;
+    if (saved) {
+      state.bootstrap = false;
+      return saved;
+    }
+    if (!state.bootstrap) return yield* new CliError({ message: "Run impact login, or set IMPACT_API_KEY." });
+    return yield* currentConnection;
+  });
 
 export const saveConnection = Effect.fn("saveConnection")(
   function* (value: Connection) {

@@ -1,7 +1,9 @@
 import { expect, it } from "vitest";
+
+import type { ChatMessage } from "../src/clients/cursor/Impact.ts";
+
 import { prepareAgentContext } from "../src/clients/cursor/Agent.ts";
 import { CURSOR_AGENT_PROMPT, cursorInstructions, selectedInstructions } from "../src/clients/cursor/Instructions.ts";
-import type { ChatMessage } from "../src/clients/cursor/Impact.ts";
 
 const text = (value: any) => String(value.content ?? "");
 
@@ -16,14 +18,35 @@ it("lists on-demand rules and skills once instead of inlining every file", () =>
   }));
   const context = {
     rules: [
-      ...skills.map((skill) => ({ fullPath: skill.fullPath, content: skill.content, type: { type: { case: "agentFetched", value: { description: skill.description } } } })),
-      { fullPath: "/workspace/.cursor/rules/always.mdc", content: "ALWAYS-RULE-BODY", type: { type: { case: "global", value: {} } } },
-      { fullPath: "/workspace/.cursor/rules/typescript.mdc", content: "GLOB-RULE-BODY", type: { type: { case: "fileGlobbed", value: { globs: "*.ts" } } } },
-      { fullPath: "/workspace/.cursor/rules/manual.mdc", content: "MANUAL-RULE-BODY", type: { type: { case: "manuallyAttached", value: {} } } },
+      ...skills.map((skill) => ({
+        fullPath: skill.fullPath,
+        content: skill.content,
+        type: { type: { case: "agentFetched", value: { description: skill.description } } },
+      })),
+      {
+        fullPath: "/workspace/.cursor/rules/always.mdc",
+        content: "ALWAYS-RULE-BODY",
+        type: { type: { case: "global", value: {} } },
+      },
+      {
+        fullPath: "/workspace/.cursor/rules/typescript.mdc",
+        content: "GLOB-RULE-BODY",
+        type: { type: { case: "fileGlobbed", value: { globs: "*.ts" } } },
+      },
+      {
+        fullPath: "/workspace/.cursor/rules/manual.mdc",
+        content: "MANUAL-RULE-BODY",
+        type: { type: { case: "manuallyAttached", value: {} } },
+      },
     ],
     agentSkills: [
       ...skills,
-      { fullPath: "/Users/admin/.cursor/skills/hidden/SKILL.md", content: "HIDDEN-SKILL-BODY", description: "Hidden", disableModelInvocation: true },
+      {
+        fullPath: "/Users/admin/.cursor/skills/hidden/SKILL.md",
+        content: "HIDDEN-SKILL-BODY",
+        description: "Hidden",
+        disableModelInvocation: true,
+      },
     ],
     nonFileRules: [{ content: "USER-RULE-BODY" }],
     env: { workspacePaths: ["/workspace"], shell: "zsh" },
@@ -71,6 +94,7 @@ it("keeps one system message and preserves history and attached files", () => {
 });
 
 it("reports oversized instructions without silently truncating them", () => {
-  expect(() => prepareAgentContext([], "a".repeat(1_048_577), "files"))
-    .toThrow("Cursor instructions exceed the provider limit");
+  expect(() => prepareAgentContext([], "a".repeat(1_048_577), "files")).toThrow(
+    "Cursor instructions exceed the provider limit",
+  );
 });

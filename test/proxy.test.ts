@@ -107,21 +107,27 @@ it("trusts a nested launch certificate and substitutes Impact credentials before
         const expectRequest = Effect.promise(
           () =>
             new Promise<{ status: number; body: string }>((resolve, reject) => {
-              const req = request(proxy.baseUrl + "/v1/responses", {
-                method: "POST",
-                ca,
-                headers: {
-                  authorization: "Bearer native-OpenAI-secret",
-                  cookie: "OpenAI-cookie",
-                  "chatgpt-account-id": "OpenAI-account",
-                  "content-length": "2",
-                  expect: "100-continue",
+              const req = request(
+                proxy.baseUrl + "/v1/responses",
+                {
+                  method: "POST",
+                  ca,
+                  headers: {
+                    authorization: "Bearer native-OpenAI-secret",
+                    cookie: "OpenAI-cookie",
+                    "chatgpt-account-id": "OpenAI-account",
+                    "content-length": "2",
+                    expect: "100-continue",
+                  },
                 },
-              }, (res) => {
-                let body = "";
-                res.on("data", (chunk) => { body += chunk.toString(); });
-                res.on("end", () => resolve({ status: res.statusCode!, body }));
-              });
+                (res) => {
+                  let body = "";
+                  res.on("data", (chunk) => {
+                    body += chunk.toString();
+                  });
+                  res.on("end", () => resolve({ status: res.statusCode!, body }));
+                },
+              );
               req.once("continue", () => req.end("{}"));
               req.once("error", reject);
               req.flushHeaders();
@@ -129,7 +135,10 @@ it("trusts a nested launch certificate and substitutes Impact credentials before
         );
         expect((yield* expectRequest).status).toBe(200);
         expect(seen.at(-1)).toEqual({
-          url: "/v1/responses", authorization: "Bearer Impact-test-key", cookie: undefined, account: undefined,
+          url: "/v1/responses",
+          authorization: "Bearer Impact-test-key",
+          cookie: undefined,
+          account: undefined,
         });
         const check = JSON.parse((yield* get("/api/codex/accounts/check")).body);
         expect(check.accounts[0].workspace_backend_origin).toBe(new URL(proxy.baseUrl).origin);

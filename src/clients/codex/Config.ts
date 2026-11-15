@@ -33,9 +33,10 @@ export const configureCodex = Effect.fn("configureCodex")(function* (
     catch: () => new CliError({ message: "Your Codex config is invalid TOML. Fix it before running impact codex." }),
   });
   const sqliteHome = existing.sqlite_home ?? process.env.CODEX_SQLITE_HOME ?? codexHome();
-  if (typeof sqliteHome === "string") yield* restoreCodexSessionAliases(codexHome(), resolve(sqliteHome)).pipe(
-    Effect.catch((error) => Effect.logWarning(`Skipping legacy Codex session repair: ${error.message}`)),
-  );
+  if (typeof sqliteHome === "string")
+    yield* restoreCodexSessionAliases(codexHome(), resolve(sqliteHome)).pipe(
+      Effect.catch((error) => Effect.logWarning(`Skipping legacy Codex session repair: ${error.message}`)),
+    );
   const catalogPath = yield* fs.makeTempFileScoped({ directory, prefix: ".impact-models-", suffix: ".json" });
   yield* fs.writeFileString(catalogPath, JSON.stringify(catalog));
   const impact = {

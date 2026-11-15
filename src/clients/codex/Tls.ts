@@ -2,8 +2,9 @@ import { Effect, FileSystem } from "effect";
 import { randomUUID } from "node:crypto";
 import * as tls from "node:tls";
 import selfsigned from "selfsigned";
-import { certificateValidity, issueCertificatePair } from "../../tls/Issue.ts";
+
 import { CliError, mapPlatformError } from "../../Errors.ts";
+import { certificateValidity, issueCertificatePair } from "../../tls/Issue.ts";
 
 /** Legacy per-launch material retained for callers that use `codexProxy` without setup. */
 export const createProxyCertificate = Effect.fn("createProxyCertificate")(function* () {

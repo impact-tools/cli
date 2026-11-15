@@ -71,7 +71,7 @@ export function modelWindows(models: readonly Model[], settings: Record<string, 
       const maximum = ownWindow(model);
       if (maximum === undefined) return [];
       const selected = saved.modelSettings?.[model.id]?.autoCompactWindow ?? saved.autoCompactWindow;
-      if (selected === "auto" || typeof selected === "number" && selected <= maximum) return [];
+      if (selected === "auto" || (typeof selected === "number" && selected <= maximum)) return [];
       return [[model.id, { autoCompactWindow: maximum }]];
     }),
   );

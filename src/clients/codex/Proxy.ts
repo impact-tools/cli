@@ -24,7 +24,7 @@ export function route(url: string, prefix: string, replies: Readonly<Record<stri
   if (!url.startsWith(`${prefix}/`)) return undefined;
   const path = url.slice(prefix.length);
   if (Object.hasOwn(replies, path)) return { reply: replies[path] };
-  return (FORWARDED.test(path) || isCodexRoute(path)) ? { forward: path } : undefined;
+  return FORWARDED.test(path) || isCodexRoute(path) ? { forward: path } : undefined;
 }
 
 /** ChatGPT account endpoints Codex polls; Impact answers them with the key owner's identity. */
@@ -84,7 +84,10 @@ export interface CodexProxyOptions {
   /** The secret path every route lives under; random by default. */
   readonly prefix?: string;
   /** Other clients may share this authenticated loopback TLS listener. */
-  readonly fallback?: { handle(request: IncomingMessage, response: ServerResponse): void; upgrade(request: IncomingMessage, socket: Socket, head: Buffer): void };
+  readonly fallback?: {
+    handle(request: IncomingMessage, response: ServerResponse): void;
+    upgrade(request: IncomingMessage, socket: Socket, head: Buffer): void;
+  };
 }
 
 const failure = (error: unknown) =>
@@ -169,13 +172,16 @@ const makeCodexProxy = Effect.fn("codexProxy")(function* (
       },
       (error) => {
         const { status, message } = failure(error);
-        sendJson(response, status, { error: { message, type: status === 401 ? "authentication_error" : "upstream_error" } });
+        sendJson(response, status, {
+          error: { message, type: status === 401 ? "authentication_error" : "upstream_error" },
+        });
         request.resume();
       },
     );
   });
   server.on("upgrade", (request, socket, head) => {
-    if (options.fallback && !(request.url ?? "").startsWith(prefix + "/")) return options.fallback.upgrade(request, socket as Socket, head);
+    if (options.fallback && !(request.url ?? "").startsWith(prefix + "/"))
+      return options.fallback.upgrade(request, socket as Socket, head);
     const resolved = route(request.url ?? "", prefix);
     if (!resolved || !("forward" in resolved) || !resolved.forward.split("?")[0]!.endsWith("/responses"))
       return socket.destroy();
@@ -201,15 +207,11 @@ export function codexProxy(
   upstream: () => Promise<CodexUpstream>,
   options: CodexProxyOptions,
 ): Effect.Effect<{ readonly baseUrl: string }, CliError, never>;
-export function codexProxy(
-  first: Connection | (() => Promise<CodexUpstream>),
-  second: string | CodexProxyOptions,
-) {
+export function codexProxy(first: Connection | (() => Promise<CodexUpstream>), second: string | CodexProxyOptions) {
   if (typeof first === "function") return makeCodexProxy(first, second as CodexProxyOptions);
   return Effect.flatMap(createProxyCertificate(), ({ key, cert, certificateFile }) =>
-    makeCodexProxy(
-      async () => ({ connection: first, accountId: second as string }),
-      { tls: { key, cert } },
-    ).pipe(Effect.map((proxy) => ({ ...proxy, certificateFile }))),
+    makeCodexProxy(async () => ({ connection: first, accountId: second as string }), { tls: { key, cert } }).pipe(
+      Effect.map((proxy) => ({ ...proxy, certificateFile })),
+    ),
   );
 }

@@ -94,9 +94,7 @@ const createApiKey = Effect.fnUntraced(
     ),
   Effect.mapError((error) => new CliError({ message: `Impact could not create an API key: ${error.message}` })),
   (effect, baseUrl) =>
-    effect.pipe(
-      Effect.timeoutOrElse({ duration: "30 seconds", orElse: () => Effect.fail(unreachable(baseUrl)()) }),
-    ),
+    effect.pipe(Effect.timeoutOrElse({ duration: "30 seconds", orElse: () => Effect.fail(unreachable(baseUrl)()) })),
 );
 
 /**

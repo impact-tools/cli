@@ -12,14 +12,14 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { hostname } from "node:os";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+
 import { CliError, mapPlatformError } from "../../Errors.ts";
 import { openSqlite } from "../../process/Sqlite.ts";
 import { mirrorCursorProfile, type Overrides } from "./Mirror.ts";
 
-const REACTIVE =
-  "src.vs.platform.reactivestorage.browser.reactiveStorageServiceImpl.persistentStorage.applicationUser";
+const REACTIVE = "src.vs.platform.reactivestorage.browser.reactiveStorageServiceImpl.persistentStorage.applicationUser";
 const Account = Schema.Struct({
   id: Schema.String,
   email: Schema.String,
@@ -28,8 +28,7 @@ const Account = Schema.Struct({
 });
 const Lock = Schema.Struct({ pid: Schema.Int, nonce: Schema.String });
 const Record = Schema.Record(Schema.String, Schema.Unknown);
-const record = (value: unknown): Record<string, any> =>
-  Schema.decodeUnknownSync(Record)(value ?? {});
+const record = (value: unknown): Record<string, any> => Schema.decodeUnknownSync(Record)(value ?? {});
 const AUTH_KEYS = [
   "accessToken",
   "refreshToken",
@@ -64,13 +63,8 @@ const MANAGED_SETTINGS: Overrides = [
 const defaultProfile = () => {
   const home = process.env.HOME ?? process.env.USERPROFILE;
   if (!home) throw new Error("Cannot determine the default Cursor profile.");
-  if (process.platform === "darwin")
-    return join(home, "Library", "Application Support", "Cursor");
-  if (process.platform === "win32")
-    return join(
-      process.env.APPDATA ?? join(home, "AppData", "Roaming"),
-      "Cursor",
-    );
+  if (process.platform === "darwin") return join(home, "Library", "Application Support", "Cursor");
+  if (process.platform === "win32") return join(process.env.APPDATA ?? join(home, "AppData", "Roaming"), "Cursor");
   return join(process.env.XDG_CONFIG_HOME ?? join(home, ".config"), "Cursor");
 };
 const canonical = (path: string): string => {
@@ -78,11 +72,8 @@ const canonical = (path: string): string => {
   const suffix: string[] = [];
   while (!existsSync(ancestor)) {
     const parent = dirname(ancestor);
-    if (ancestor === parent)
-      throw new Error("Cannot resolve the Cursor profile path.");
-    suffix.unshift(
-      ancestor.slice(parent.length + (parent.endsWith(sep) ? 0 : 1)),
-    );
+    if (ancestor === parent) throw new Error("Cannot resolve the Cursor profile path.");
+    suffix.unshift(ancestor.slice(parent.length + (parent.endsWith(sep) ? 0 : 1)));
     ancestor = parent;
   }
   return join(realpathSync(ancestor), ...suffix);
@@ -101,15 +92,8 @@ const separateProfile = (directory: string) => {
   const target = canonical(directory);
   const original = canonical(defaultProfile());
   const difference = relative(original, target);
-  if (
-    difference === "" ||
-    (!difference.startsWith(`..${sep}`) &&
-      difference !== ".." &&
-      !isAbsolute(difference))
-  )
-    throw new Error(
-      "Use a separate IMPACT_CURSOR_USER_DATA_DIR; the normal Cursor profile must remain untouched.",
-    );
+  if (difference === "" || (!difference.startsWith(`..${sep}`) && difference !== ".." && !isAbsolute(difference)))
+    throw new Error("Use a separate IMPACT_CURSOR_USER_DATA_DIR; the normal Cursor profile must remain untouched.");
   return target;
 };
 /**
@@ -138,9 +122,7 @@ const owned = (target: string) => {
 const assertSafeProfile = (directory: string) => {
   const target = separateProfile(directory);
   if (owned(target))
-    throw new Error(
-      "Cursor already owns this profile. Close only its Impact window before relaunching.",
-    );
+    throw new Error("Cursor already owns this profile. Close only its Impact window before relaunching.");
   return target;
 };
 
@@ -162,47 +144,19 @@ export function resolveCursorApp(executable: string): string {
   const bundle = /^(.*?\.app)(?:\/|$)/.exec(path)?.[1];
   if (
     bundle &&
-    existsSync(
-      join(
-        bundle,
-        "Contents",
-        "Resources",
-        "app",
-        "out",
-        "vs",
-        "workbench",
-        "workbench.desktop.main.js",
-      ),
-    )
+    existsSync(join(bundle, "Contents", "Resources", "app", "out", "vs", "workbench", "workbench.desktop.main.js"))
   )
     return bundle;
   let parent = dirname(path);
   while (true) {
-    for (const candidate of [
-      join(parent, "resources", "app"),
-      join(parent, "Resources", "app"),
-      parent,
-    ]) {
-      if (
-        existsSync(
-          join(
-            candidate,
-            "out",
-            "vs",
-            "workbench",
-            "workbench.desktop.main.js",
-          ),
-        )
-      )
-        return candidate;
+    for (const candidate of [join(parent, "resources", "app"), join(parent, "Resources", "app"), parent]) {
+      if (existsSync(join(candidate, "out", "vs", "workbench", "workbench.desktop.main.js"))) return candidate;
     }
     const next = dirname(parent);
     if (next === parent) break;
     parent = next;
   }
-  throw new Error(
-    "Cannot locate Cursor Desktop descriptors. Set IMPACT_CURSOR_APP_DIR to its application directory.",
-  );
+  throw new Error("Cannot locate Cursor Desktop descriptors. Set IMPACT_CURSOR_APP_DIR to its application directory.");
 }
 
 const acquireLock = (directory: string) => {
@@ -219,9 +173,7 @@ const acquireLock = (directory: string) => {
     if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
     let owner: { pid: number; nonce: string };
     try {
-      owner = Schema.decodeUnknownSync(Lock)(
-        JSON.parse(readFileSync(path, "utf8")),
-      );
+      owner = Schema.decodeUnknownSync(Lock)(JSON.parse(readFileSync(path, "utf8")));
     } catch {
       throw new Error(
         `The Impact profile lock is unreadable. Remove ${path} after verifying its Cursor window is closed.`,
@@ -237,14 +189,10 @@ const acquireLock = (directory: string) => {
     try {
       handle = openSync(recovery, "wx", 0o600);
     } catch {
-      throw new Error(
-        "Another launch is recovering the Cursor profile lock. Retry shortly.",
-      );
+      throw new Error("Another launch is recovering the Cursor profile lock. Retry shortly.");
     }
     try {
-      const current = Schema.decodeUnknownSync(Lock)(
-        JSON.parse(readFileSync(path, "utf8")),
-      );
+      const current = Schema.decodeUnknownSync(Lock)(JSON.parse(readFileSync(path, "utf8")));
       if (current.nonce !== owner.nonce || running(current.pid))
         throw new Error("Another launch owns this Cursor profile.");
       unlinkSync(path);
@@ -280,20 +228,11 @@ const seed = async (
       "PRAGMA busy_timeout=1000; CREATE TABLE IF NOT EXISTS ItemTable (key TEXT UNIQUE ON CONFLICT REPLACE, value BLOB); BEGIN IMMEDIATE",
     );
     const get = db.prepare("SELECT value FROM ItemTable WHERE key = ?");
-    const put = db.prepare(
-      "INSERT OR REPLACE INTO ItemTable (key, value) VALUES (?, ?)",
-    );
+    const put = db.prepare("INSERT OR REPLACE INTO ItemTable (key, value) VALUES (?, ?)");
     const del = db.prepare("DELETE FROM ItemTable WHERE key = ?");
-    const stored = get.get(REACTIVE) as
-      { value: string | Uint8Array } | undefined;
+    const stored = get.get(REACTIVE) as { value: string | Uint8Array } | undefined;
     const state = record(
-      stored
-        ? JSON.parse(
-            typeof stored.value === "string"
-              ? stored.value
-              : Buffer.from(stored.value).toString(),
-          )
-        : {},
+      stored ? JSON.parse(typeof stored.value === "string" ? stored.value : Buffer.from(stored.value).toString()) : {},
     );
     const ai = record(state.aiSettings);
     const configs = record(ai.modelConfig);
@@ -310,10 +249,7 @@ const seed = async (
     ]) {
       const config = record(configs[surface]);
       const selected =
-        typeof config.modelName === "string" &&
-        modelIds.includes(config.modelName)
-          ? config.modelName
-          : model;
+        typeof config.modelName === "string" && modelIds.includes(config.modelName) ? config.modelName : model;
       configs[surface] = {
         ...config,
         modelName: selected,
@@ -375,8 +311,7 @@ const seed = async (
     put.run(REACTIVE, JSON.stringify(state));
     // Extensions disabled in the user's Cursor stay disabled in the Impact window.
     if (disabledExtensions === null) del.run("extensionsIdentifiers/disabled");
-    else if (disabledExtensions !== undefined)
-      put.run("extensionsIdentifiers/disabled", disabledExtensions);
+    else if (disabledExtensions !== undefined) put.run("extensionsIdentifiers/disabled", disabledExtensions);
     put.run(
       "cursorai/serverConfig",
       JSON.stringify({
@@ -411,151 +346,123 @@ const stockProfile = () => {
  * Acquire ownership before touching auth. The user's Cursor configuration is copied in; its sign-in,
  * account state and chats are never read, and the stock profile is never written.
  */
-export const prepareCursorProfile = Effect.fn("prepareCursorProfile")(
-  function* (
-    directory: string,
-    account: { id: string; email: string; token: string; refreshToken: string },
-    modelIds: readonly string[],
-    source: string | undefined = stockProfile(),
-  ) {
-    const fs = yield* FileSystem.FileSystem;
-    const target = yield* Effect.try({
-      try: () => {
-        Schema.decodeUnknownSync(Account)(account);
-        if (!modelIds.length || modelIds.some((id) => !id))
-          throw new Error("Impact returned no usable models.");
-        return assertSafeProfile(directory);
-      },
-      catch: (error) =>
-        new CliError({
-          message: String(error instanceof Error ? error.message : error),
-        }),
-    });
-    yield* fs.makeDirectory(target, { recursive: true, mode: 0o700 });
-    yield* Effect.acquireRelease(
-      Effect.try({
-        try: () => acquireLock(target),
-        catch: (error) =>
-          new CliError({
-            message: String(error instanceof Error ? error.message : error),
-          }),
+export const prepareCursorProfile = Effect.fn("prepareCursorProfile")(function* (
+  directory: string,
+  account: { id: string; email: string; token: string; refreshToken: string },
+  modelIds: readonly string[],
+  source: string | undefined = stockProfile(),
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const target = yield* Effect.try({
+    try: () => {
+      Schema.decodeUnknownSync(Account)(account);
+      if (!modelIds.length || modelIds.some((id) => !id)) throw new Error("Impact returned no usable models.");
+      return assertSafeProfile(directory);
+    },
+    catch: (error) =>
+      new CliError({
+        message: String(error instanceof Error ? error.message : error),
       }),
-      (release) => Effect.sync(release),
+  });
+  yield* fs.makeDirectory(target, { recursive: true, mode: 0o700 });
+  yield* Effect.acquireRelease(
+    Effect.try({
+      try: () => acquireLock(target),
+      catch: (error) =>
+        new CliError({
+          message: String(error instanceof Error ? error.message : error),
+        }),
+    }),
+    (release) => Effect.sync(release),
+  );
+  // Recheck Electron ownership after the launch lock, before any state mutation.
+  yield* Effect.try({
+    try: () => assertSafeProfile(target),
+    catch: (error) =>
+      new CliError({
+        message: String(error instanceof Error ? error.message : error),
+      }),
+  });
+  const storage = join(target, "User", "globalStorage");
+  yield* Effect.try({
+    try: () => {
+      for (const path of [join(target, "User"), storage, join(target, "User", "settings.json")]) {
+        const difference = relative(target, canonical(path));
+        if (difference === ".." || difference.startsWith(`..${sep}`) || isAbsolute(difference))
+          throw new Error("Managed Cursor storage must not link outside its profile directory.");
+      }
+    },
+    catch: (error) =>
+      new CliError({
+        message: String(error instanceof Error ? error.message : error),
+      }),
+  });
+  yield* fs.makeDirectory(storage, { recursive: true, mode: 0o700 });
+  const database = join(storage, "state.vscdb");
+  // Refuse a symlinked DB too: a managed directory must not alias stock state.
+  yield* Effect.try({
+    try: () => {
+      for (const path of [database, `${database}-wal`, `${database}-shm`, join(target, "User", "settings.json")]) {
+        if (existsSync(path) && (lstatSync(path).isSymbolicLink() || lstatSync(path).nlink > 1))
+          throw new Error("Managed Cursor account storage must not use symlinks or hard links.");
+      }
+    },
+    catch: (error) =>
+      new CliError({
+        message: String(error instanceof Error ? error.message : error),
+      }),
+  });
+  const mirrored =
+    source === undefined
+      ? undefined
+      : yield* Effect.tryPromise({
+          try: () => mirrorCursorProfile(source, target, MANAGED_SETTINGS),
+          catch: (error) =>
+            new CliError({
+              message:
+                error instanceof Error && error.message.includes("settings.json is invalid")
+                  ? error.message
+                  : "Cannot copy your Cursor settings into the Impact profile.",
+            }),
+        });
+  yield* Effect.try({
+    try: () => {
+      if (!existsSync(database)) {
+        const file = openSync(database, "wx", 0o600);
+        closeSync(file);
+      }
+    },
+    catch: () =>
+      new CliError({
+        message: "Cannot create private Cursor account storage.",
+      }),
+  });
+  yield* fs.chmod(database, 0o600);
+  yield* Effect.tryPromise({
+    try: () => seed(database, account, modelIds, mirrored?.disabled),
+    catch: () =>
+      new CliError({
+        message: "Cannot initialize the Impact Cursor account or model settings.",
+      }),
+  });
+  yield* fs.chmod(database, 0o600);
+  const settingsPath = join(target, "User", "settings.json");
+  const original = (yield* fs.exists(settingsPath)) ? yield* fs.readFileString(settingsPath) : "{}\n";
+  const errors: ParseError[] = [];
+  const settings = parse(original, errors, { allowTrailingComma: true });
+  const valid = Schema.decodeUnknownExit(Record)(settings);
+  if (errors.length || valid._tag === "Failure")
+    return yield* new CliError({
+      message: "The managed Cursor settings.json is invalid; fix it before relaunching Impact.",
+    });
+  let updated = original;
+  for (const [key, value] of MANAGED_SETTINGS) {
+    updated = applyEdits(
+      updated,
+      modify(updated, [key], value, {
+        formattingOptions: { insertSpaces: true, tabSize: 2 },
+      }),
     );
-    // Recheck Electron ownership after the launch lock, before any state mutation.
-    yield* Effect.try({
-      try: () => assertSafeProfile(target),
-      catch: (error) =>
-        new CliError({
-          message: String(error instanceof Error ? error.message : error),
-        }),
-    });
-    const storage = join(target, "User", "globalStorage");
-    yield* Effect.try({
-      try: () => {
-        for (const path of [
-          join(target, "User"),
-          storage,
-          join(target, "User", "settings.json"),
-        ]) {
-          const difference = relative(target, canonical(path));
-          if (
-            difference === ".." ||
-            difference.startsWith(`..${sep}`) ||
-            isAbsolute(difference)
-          )
-            throw new Error(
-              "Managed Cursor storage must not link outside its profile directory.",
-            );
-        }
-      },
-      catch: (error) =>
-        new CliError({
-          message: String(error instanceof Error ? error.message : error),
-        }),
-    });
-    yield* fs.makeDirectory(storage, { recursive: true, mode: 0o700 });
-    const database = join(storage, "state.vscdb");
-    // Refuse a symlinked DB too: a managed directory must not alias stock state.
-    yield* Effect.try({
-      try: () => {
-        for (const path of [
-          database,
-          `${database}-wal`,
-          `${database}-shm`,
-          join(target, "User", "settings.json"),
-        ]) {
-          if (
-            existsSync(path) &&
-            (lstatSync(path).isSymbolicLink() || lstatSync(path).nlink > 1)
-          )
-            throw new Error(
-              "Managed Cursor account storage must not use symlinks or hard links.",
-            );
-        }
-      },
-      catch: (error) =>
-        new CliError({
-          message: String(error instanceof Error ? error.message : error),
-        }),
-    });
-    const mirrored =
-      source === undefined
-        ? undefined
-        : yield* Effect.tryPromise({
-            try: () => mirrorCursorProfile(source, target, MANAGED_SETTINGS),
-            catch: (error) =>
-              new CliError({
-                message:
-                  error instanceof Error && error.message.includes("settings.json is invalid")
-                    ? error.message
-                    : "Cannot copy your Cursor settings into the Impact profile.",
-              }),
-          });
-    yield* Effect.try({
-      try: () => {
-        if (!existsSync(database)) {
-          const file = openSync(database, "wx", 0o600);
-          closeSync(file);
-        }
-      },
-      catch: () =>
-        new CliError({
-          message: "Cannot create private Cursor account storage.",
-        }),
-    });
-    yield* fs.chmod(database, 0o600);
-    yield* Effect.tryPromise({
-      try: () => seed(database, account, modelIds, mirrored?.disabled),
-      catch: () =>
-        new CliError({
-          message:
-            "Cannot initialize the Impact Cursor account or model settings.",
-        }),
-    });
-    yield* fs.chmod(database, 0o600);
-    const settingsPath = join(target, "User", "settings.json");
-    const original = (yield* fs.exists(settingsPath))
-      ? yield* fs.readFileString(settingsPath)
-      : "{}\n";
-    const errors: ParseError[] = [];
-    const settings = parse(original, errors, { allowTrailingComma: true });
-    const valid = Schema.decodeUnknownExit(Record)(settings);
-    if (errors.length || valid._tag === "Failure")
-      return yield* new CliError({
-        message:
-          "The managed Cursor settings.json is invalid; fix it before relaunching Impact.",
-      });
-    let updated = original;
-    for (const [key, value] of MANAGED_SETTINGS) {
-      updated = applyEdits(
-        updated,
-        modify(updated, [key], value, {
-          formattingOptions: { insertSpaces: true, tabSize: 2 },
-        }),
-      );
-    }
-    yield* fs.writeFileString(settingsPath, updated);
-  },
-  mapPlatformError("Cannot prepare the Impact Cursor profile"),
-);
+  }
+  yield* fs.writeFileString(settingsPath, updated);
+}, mapPlatformError("Cannot prepare the Impact Cursor profile"));

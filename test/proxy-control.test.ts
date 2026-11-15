@@ -1,12 +1,13 @@
 import type { AddressInfo } from "node:net";
 
 import { Effect } from "effect";
-import { createServer, type Server } from "node:http";
 import { once } from "node:events";
+import { createServer, type Server } from "node:http";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { daemonEnvironment, SHUTDOWN_PATH, STATUS_PATH, stopProxy } from "../src/proxy/Control.ts";
 import type { ProxySetup } from "../src/proxy/State.ts";
+
+import { daemonEnvironment, SHUTDOWN_PATH, STATUS_PATH, stopProxy } from "../src/proxy/Control.ts";
 
 const identity = (pid = process.pid + 1) => ({
   pid,
@@ -138,4 +139,3 @@ describe("legacy proxy shutdown", () => {
     }
   });
 });
-

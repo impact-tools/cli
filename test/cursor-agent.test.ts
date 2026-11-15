@@ -1,17 +1,13 @@
 import type { AddressInfo } from "node:net";
 
+import { Redacted } from "effect";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { existsSync } from "node:fs";
 import { createServer as httpServer, type Server } from "node:http";
-import {
-  connect,
-  createServer as http2Server,
-  type Http2Server,
-} from "node:http2";
-import { gzipSync } from "node:zlib";
+import { connect, createServer as http2Server, type Http2Server } from "node:http2";
 import { fileURLToPath } from "node:url";
-import { Redacted } from "effect";
+import { gzipSync } from "node:zlib";
 import { afterEach, expect, it } from "vitest";
 
 import { createAgentBridge } from "../src/clients/cursor/Agent.ts";
@@ -20,10 +16,7 @@ import { CursorWire, decodeFrames, frame } from "../src/clients/cursor/Wire.ts";
 it("accepts a 6.6 MiB hexadecimal BidiAppend under the Bun runtime", async () => {
   const child = spawn(
     process.env.BUN_BIN ?? "bun",
-    [
-      "--no-env-file",
-      fileURLToPath(new URL("./fixtures/cursor-agent-bun.ts", import.meta.url)),
-    ],
+    ["--no-env-file", fileURLToPath(new URL("./fixtures/cursor-agent-bun.ts", import.meta.url))],
     {
       cwd: fileURLToPath(new URL("..", import.meta.url)),
       stdio: ["ignore", "pipe", "pipe"],
@@ -35,36 +28,31 @@ it("accepts a 6.6 MiB hexadecimal BidiAppend under the Bun runtime", async () =>
     stderr += chunk;
   });
   try {
-    const address = await new Promise<{ port: number; runtime: string }>(
-      (resolve, reject) => {
-        let output = "";
-        const timer = setTimeout(
-          () => reject(new Error(`Bun fixture failed to start: ${stderr}`)),
-          10_000,
-        );
-        const failed = (error: Error) => {
-          clearTimeout(timer);
+    const address = await new Promise<{ port: number; runtime: string }>((resolve, reject) => {
+      let output = "";
+      const timer = setTimeout(() => reject(new Error(`Bun fixture failed to start: ${stderr}`)), 10_000);
+      const failed = (error: Error) => {
+        clearTimeout(timer);
+        reject(error);
+      };
+      child.once("error", failed);
+      child.once("exit", (code) => {
+        clearTimeout(timer);
+        reject(new Error(`Bun fixture exited ${code}: ${stderr}`));
+      });
+      child.stdout.setEncoding("utf8");
+      child.stdout.on("data", (chunk) => {
+        output += chunk;
+        if (!output.includes("\n")) return;
+        clearTimeout(timer);
+        child.off("error", failed);
+        try {
+          resolve(JSON.parse(output.slice(0, output.indexOf("\n"))));
+        } catch (error) {
           reject(error);
-        };
-        child.once("error", failed);
-        child.once("exit", (code) => {
-          clearTimeout(timer);
-          reject(new Error(`Bun fixture exited ${code}: ${stderr}`));
-        });
-        child.stdout.setEncoding("utf8");
-        child.stdout.on("data", (chunk) => {
-          output += chunk;
-          if (!output.includes("\n")) return;
-          clearTimeout(timer);
-          child.off("error", failed);
-          try {
-            resolve(JSON.parse(output.slice(0, output.indexOf("\n"))));
-          } catch (error) {
-            reject(error);
-          }
-        });
-      },
-    );
+        }
+      });
+    });
     expect(address.runtime).toBe("bun");
     // A native heartbeat plus an unknown bytes field is a valid protobuf. Its
     // 3.3 MiB payload expands to the observed 6.6 MiB hexadecimal append size.
@@ -74,10 +62,7 @@ it("accepts a 6.6 MiB hexadecimal BidiAppend under the Bun runtime", async () =>
       varint.push((size & 127) | (size > 127 ? 128 : 0));
       if (size <= 127) break;
     }
-    const payload = Buffer.concat([
-      Buffer.from([0x3a, 0, 0xfa, 7, ...varint]),
-      Buffer.alloc(payloadSize, 0xab),
-    ]);
+    const payload = Buffer.concat([Buffer.from([0x3a, 0, 0xfa, 7, ...varint]), Buffer.alloc(payloadSize, 0xab)]);
     const hex = payload.toString("hex");
     expect(hex.length).toBeGreaterThan(6_500_000);
     const wire = wireFixture();
@@ -88,17 +73,14 @@ it("accepts a 6.6 MiB hexadecimal BidiAppend under the Bun runtime", async () =>
         appendSeqno: 0n,
       });
       expect(body.length).toBeLessThan(8 * 1024 * 1024);
-      const response = await fetch(
-        `http://127.0.0.1:${address.port}/aiserver.v1.BidiService/BidiAppend`,
-        {
-          method: "POST",
-          headers: {
-            "content-type": "application/proto",
-            "content-encoding": "gzip",
-          },
-          body: gzipSync(body),
+      const response = await fetch(`http://127.0.0.1:${address.port}/aiserver.v1.BidiService/BidiAppend`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/proto",
+          "content-encoding": "gzip",
         },
-      );
+        body: gzipSync(body),
+      });
       await response.arrayBuffer();
       return response.status;
     };
@@ -106,10 +88,7 @@ it("accepts a 6.6 MiB hexadecimal BidiAppend under the Bun runtime", async () =>
     expect(await append(hex.slice(1), "large-odd-hex")).toBe(400);
     expect(await append(`${hex.slice(0, -1)}g`, "large-invalid-hex")).toBe(400);
   } finally {
-    const exited =
-      child.exitCode !== null || child.signalCode !== null
-        ? Promise.resolve()
-        : once(child, "exit");
+    const exited = child.exitCode !== null || child.signalCode !== null ? Promise.resolve() : once(child, "exit");
     child.kill("SIGTERM");
     await exited;
   }
@@ -129,12 +108,7 @@ const messages: Record<string, Field[]> = {
   AgentServerMessage: [
     [1, "interaction_update", "InteractionUpdate", "message"],
     [2, "exec_server_message", "ExecServerMessage", "message"],
-    [
-      3,
-      "conversation_checkpoint_update",
-      "ConversationStateStructure",
-      "message",
-    ],
+    [3, "conversation_checkpoint_update", "ConversationStateStructure", "message"],
     [4, "kv_server_message", "KvServerMessage", "message"],
   ],
   AgentRunRequest: [
@@ -164,9 +138,7 @@ const messages: Record<string, Field[]> = {
     [2, "turns", 12, undefined, true],
     [4, "pending_tool_calls", 9, undefined, true],
   ],
-  ConversationTurnStructure: [
-    [1, "agent_conversation_turn", "AgentConversationTurnStructure", "turn"],
-  ],
+  ConversationTurnStructure: [[1, "agent_conversation_turn", "AgentConversationTurnStructure", "turn"]],
   AgentConversationTurnStructure: [
     [1, "user_message", 12],
     [2, "steps", 12, undefined, true],
@@ -360,9 +332,7 @@ const messages: Record<string, Field[]> = {
   ],
   McpToolCall: [],
 };
-const symbols = new Map(
-  Object.keys(messages).map((name, index) => [name, `m${index}`]),
-);
+const symbols = new Map(Object.keys(messages).map((name, index) => [name, `m${index}`]));
 const declarations = Object.entries(messages)
   .map(
     ([name, fields]) =>
@@ -387,15 +357,10 @@ afterEach(async () => {
 const listen = async (server: Server | Http2Server) => {
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
-  cleanup.push(
-    () => new Promise<void>((resolve) => server.close(() => resolve())),
-  );
+  cleanup.push(() => new Promise<void>((resolve) => server.close(() => resolve())));
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 };
-const startup = async (
-  wire: CursorWire,
-  reply: (body: any, count: number) => any,
-) => {
+const startup = async (wire: CursorWire, reply: (body: any, count: number) => any) => {
   const requests: any[] = [];
   const gateway = httpServer((req, res) => {
     const chunks: Buffer[] = [];
@@ -413,11 +378,7 @@ const startup = async (
     });
   });
   const baseUrl = await listen(gateway);
-  const bridge = createAgentBridge(
-    wire,
-    { baseUrl, apiKey: Redacted.make("sk-imp-agent-test") },
-    ["impact-model"],
-  );
+  const bridge = createAgentBridge(wire, { baseUrl, apiKey: Redacted.make("sk-imp-agent-test") }, ["impact-model"]);
   cleanup.push(() => bridge.close());
   const server = http2Server((req, res) => {
     if (!bridge.handle(req, res, req.url!)) res.end();
@@ -470,17 +431,13 @@ const exchange = async (
       terminal = JSON.parse(item.payload.toString());
       break;
     }
-    const event = wire.decode(
-      "agent.v1.AgentServerMessage",
-      item.payload,
-    ).message;
+    const event = wire.decode("agent.v1.AgentServerMessage", item.payload).message;
     events.push(event);
     if (event.case === "kvServerMessage") {
       const value = event.value,
         call = value.message;
       const key = Buffer.from(call.value.blobId).toString("hex");
-      if (call.case === "setBlobArgs")
-        blobs.set(key, Buffer.from(call.value.blobData));
+      if (call.case === "setBlobArgs") blobs.set(key, Buffer.from(call.value.blobData));
       stream.write(
         frame(
           wire.encode("agent.v1.AgentClientMessage", {
@@ -489,14 +446,8 @@ const exchange = async (
               value: {
                 id: value.id,
                 message: {
-                  case:
-                    call.case === "setBlobArgs"
-                      ? "setBlobResult"
-                      : "getBlobResult",
-                  value:
-                    call.case === "setBlobArgs"
-                      ? {}
-                      : { blobData: blobs.get(key) },
+                  case: call.case === "setBlobArgs" ? "setBlobResult" : "getBlobResult",
+                  value: call.case === "setBlobArgs" ? {} : { blobData: blobs.get(key) },
                 },
               },
             },
@@ -519,10 +470,7 @@ const exchange = async (
           },
         },
       };
-      const result =
-        exec.message.case === "requestContextArgs"
-          ? context
-          : toolReply?.(exec);
+      const result = exec.message.case === "requestContextArgs" ? context : toolReply?.(exec);
       if (result)
         stream.write(
           frame(
@@ -542,41 +490,25 @@ const exchange = async (
     events,
     terminal,
     blobs,
-    checkpoint: events.findLast(
-      (item) => item.case === "conversationCheckpointUpdate",
-    )?.value,
+    checkpoint: events.findLast((item) => item.case === "conversationCheckpointUpdate")?.value,
   };
 };
 
-it.each([
-  "fixture",
-  ...(existsSync("/Applications/Cursor.app") ? ["installed"] : []),
-])(
+it.each(["fixture", ...(existsSync("/Applications/Cursor.app") ? ["installed"] : [])])(
   "streams native chat and recovers persisted conversation through KV (%s)",
   async (variant) => {
-    const wire =
-      variant === "installed"
-        ? await CursorWire.load("/Applications/Cursor.app")
-        : wireFixture();
+    const wire = variant === "installed" ? await CursorWire.load("/Applications/Cursor.app") : wireFixture();
     const { origin, requests } = await startup(wire, (_body, count) => ({
       content: `Response ${count}`,
     }));
     const first = await exchange(wire, origin, runMessage());
     expect(first.terminal).toEqual({});
     expect(
-      first.events.find(
-        (item) =>
-          item.case === "interactionUpdate" &&
-          item.value.message.case === "textDelta",
-      ).value.message.value.text,
+      first.events.find((item) => item.case === "interactionUpdate" && item.value.message.case === "textDelta").value
+        .message.value.text,
     ).toBe("Response 1");
     expect(first.checkpoint.turns).toHaveLength(1);
-    const second = await exchange(
-      wire,
-      origin,
-      runMessage({ conversationState: first.checkpoint }),
-      first.blobs,
-    );
+    const second = await exchange(wire, origin, runMessage({ conversationState: first.checkpoint }), first.blobs);
     expect(second.terminal).toEqual({});
     expect(second.checkpoint.turns).toHaveLength(2);
     expect(requests[1].messages.map((m: any) => [m.role, m.content])).toEqual([
@@ -588,16 +520,10 @@ it.each([
   },
 );
 
-it.each([
-  "fixture",
-  ...(existsSync("/Applications/Cursor.app") ? ["installed"] : []),
-])(
+it.each(["fixture", ...(existsSync("/Applications/Cursor.app") ? ["installed"] : [])])(
   "executes tools in the editor, matches IDs, and continues generation (%s)",
   async (variant) => {
-    const wire =
-      variant === "installed"
-        ? await CursorWire.load("/Applications/Cursor.app")
-        : wireFixture();
+    const wire = variant === "installed" ? await CursorWire.load("/Applications/Cursor.app") : wireFixture();
     const { origin, requests } = await startup(wire, (_body, count) =>
       count === 1
         ? {
@@ -623,8 +549,7 @@ it.each([
                 id: "write-1",
                 function: {
                   name: "write_file",
-                  arguments:
-                    '{"path":"/workspace/output.txt","content":"new content"}',
+                  arguments: '{"path":"/workspace/output.txt","content":"new content"}',
                 },
               },
             ],
@@ -632,71 +557,59 @@ it.each([
         : { content: "Finished" },
     );
     const execs: any[] = [];
-    const result = await exchange(
-      wire,
-      origin,
-      runMessage(),
-      new Map(),
-      (exec) => {
-        execs.push(exec);
-        if (exec.message.case === "readArgs")
-          return {
-            case: "readResult",
-            value: {
-              result: {
-                case: "success",
-                value: {
-                  path: exec.message.value.path,
-                  output: { case: "content", value: '{"scripts":{}}' },
-                  fileSize: 14n,
-                  totalLines: 1,
-                },
-              },
-            },
-          };
-        if (exec.message.case === "shellArgs")
-          return {
-            case: "shellResult",
-            value: {
-              result: {
-                case: "success",
-                value: { command: "pwd", stdout: "/workspace", exitCode: 0 },
-              },
-            },
-          };
+    const result = await exchange(wire, origin, runMessage(), new Map(), (exec) => {
+      execs.push(exec);
+      if (exec.message.case === "readArgs")
         return {
-          case: "writeResult",
+          case: "readResult",
           value: {
             result: {
               case: "success",
-              value: { path: exec.message.value.path },
+              value: {
+                path: exec.message.value.path,
+                output: { case: "content", value: '{"scripts":{}}' },
+                fileSize: 14n,
+                totalLines: 1,
+              },
             },
           },
         };
-      },
-    );
+      if (exec.message.case === "shellArgs")
+        return {
+          case: "shellResult",
+          value: {
+            result: {
+              case: "success",
+              value: { command: "pwd", stdout: "/workspace", exitCode: 0 },
+            },
+          },
+        };
+      return {
+        case: "writeResult",
+        value: {
+          result: {
+            case: "success",
+            value: { path: exec.message.value.path },
+          },
+        },
+      };
+    });
     expect(result.terminal).toEqual({});
     expect(execs).toHaveLength(3);
     expect(new Set(execs.map((e) => e.id)).size).toBe(3);
     expect(new Set(execs.map((e) => e.execId)).size).toBe(3);
     expect(execs[1].message.value.skipApproval).toBe(false);
     expect(execs[1].message.value.parsingResult.parsingFailed).toBe(false);
-    expect(
-      execs[1].message.value.parsingResult.executableCommands[0].name,
-    ).toBe("pwd");
+    expect(execs[1].message.value.parsingResult.executableCommands[0].name).toBe("pwd");
     expect(execs[2].message.value.fileText).toBe("new content");
     expect(requests).toHaveLength(2);
+    expect(requests[1].messages.filter((m: any) => m.role === "tool").map((m: any) => m.tool_call_id)).toEqual([
+      "read-1",
+      "shell-1",
+      "write-1",
+    ]);
     expect(
-      requests[1].messages
-        .filter((m: any) => m.role === "tool")
-        .map((m: any) => m.tool_call_id),
-    ).toEqual(["read-1", "shell-1", "write-1"]);
-    expect(
-      result.events.filter(
-        (e) =>
-          e.case === "interactionUpdate" &&
-          e.value.message.case === "toolCallCompleted",
-      ),
+      result.events.filter((e) => e.case === "interactionUpdate" && e.value.message.case === "toolCallCompleted"),
     ).toHaveLength(3);
   },
 );
@@ -712,11 +625,7 @@ it("rejects unknown models and tools without falling back to Cursor", async () =
       },
     ],
   }));
-  const badModel = await exchange(
-    wire,
-    origin,
-    runMessage({ modelDetails: { modelId: "cursor-only" } }),
-  );
+  const badModel = await exchange(wire, origin, runMessage({ modelDetails: { modelId: "cursor-only" } }));
   expect(badModel.terminal.error.code).toBe("invalid_argument");
   expect(requests).toHaveLength(0);
   const badTool = await exchange(wire, origin, runMessage());
@@ -724,36 +633,28 @@ it("rejects unknown models and tools without falling back to Cursor", async () =
   expect(requests).toHaveLength(1);
 });
 
-it.each([
-  "pwd && rm file",
-  "echo $(pwd)",
-  "printf 'hello' > output",
-  "VAR=value command",
-])("requires native review for complex shell syntax: %s", async (command) => {
-  const wire = wireFixture();
-  const { origin } = await startup(wire, (_body, count) =>
-    count === 1
-      ? {
-          tool_calls: [
-            {
-              index: 0,
-              id: "shell-review",
-              function: {
-                name: "run_terminal_cmd",
-                arguments: JSON.stringify({ command }),
+it.each(["pwd && rm file", "echo $(pwd)", "printf 'hello' > output", "VAR=value command"])(
+  "requires native review for complex shell syntax: %s",
+  async (command) => {
+    const wire = wireFixture();
+    const { origin } = await startup(wire, (_body, count) =>
+      count === 1
+        ? {
+            tool_calls: [
+              {
+                index: 0,
+                id: "shell-review",
+                function: {
+                  name: "run_terminal_cmd",
+                  arguments: JSON.stringify({ command }),
+                },
               },
-            },
-          ],
-        }
-      : { content: "Reviewed" },
-  );
-  let execution: any;
-  const result = await exchange(
-    wire,
-    origin,
-    runMessage(),
-    new Map(),
-    (exec) => {
+            ],
+          }
+        : { content: "Reviewed" },
+    );
+    let execution: any;
+    const result = await exchange(wire, origin, runMessage(), new Map(), (exec) => {
       execution = exec;
       return {
         case: "shellResult",
@@ -764,128 +665,110 @@ it.each([
           },
         },
       };
-    },
-  );
-  expect(result.terminal).toEqual({});
-  expect(execution.message.value.parsingResult.parsingFailed).toBe(true);
-  expect(execution.message.value.parsingResult.executableCommands).toEqual([]);
-  expect(execution.message.value.skipApproval).toBe(false);
-});
-
-it.each(["RunSSE", "RunPoll"])(
-  "supports %s with hex BidiAppend and out-of-order input",
-  async (method) => {
-    const wire = wireFixture();
-    const { origin } = await startup(wire, () => ({
-      content: "Fallback works",
-    }));
-    const requestId = "fallback-run";
-    const input =
-      method === "RunSSE"
-        ? { requestId }
-        : { requestId: { requestId }, startRequest: true };
-    const type =
-      method === "RunSSE"
-        ? "aiserver.v1.BidiRequestId"
-        : "aiserver.v1.BidiPollRequest";
-    const session = connect(origin);
-    cleanup.push(() => session.destroy());
-    const stream = session.request({
-      ":method": "POST",
-      ":path": `/agent.v1.AgentService/${method}`,
-      "content-type": "application/connect+proto",
     });
-    stream.end(frame(wire.encode(type, input)));
-    const append = async (seqno: number, message: any, binary = false) => {
-      const bytes = wire.encode("agent.v1.AgentClientMessage", message);
-      const request = session.request({
-        ":method": "POST",
-        ":path": "/aiserver.v1.BidiService/BidiAppend",
-        "content-type": "application/proto",
-      });
-      const encoded = wire.encode("aiserver.v1.BidiAppendRequest", {
-        requestId: { requestId },
-        appendSeqno: BigInt(seqno),
-        ...(binary ? { dataBinary: bytes } : { data: bytes.toString("hex") }),
-      });
-      // Headerless gzip matches the observed native HTTP/1 proxy transport.
-      request.end(binary ? gzipSync(encoded) : encoded);
-      const [headers] = await once(request, "response");
-      expect(headers[":status"]).toBe(200);
-      for await (const _chunk of request) {
-        /* consume acknowledgement */
-      }
-    };
-    const initial = runMessage({
-      action: {
-        action: {
-          case: "userMessageAction",
-          value: {
-            userMessage: { text: "Hello" },
-            requestContext: { env: { workspacePaths: ["/workspace"] } },
-          },
-        },
-      },
-    });
-    let seqno = 1;
-    let outputSeqno = 0;
-    let text = "";
-    let terminal: any;
-    const reading = (async () => {
-      for await (const item of decodeFrames(stream)) {
-        if (item.flags === 2) {
-          terminal = JSON.parse(item.payload.toString());
-          break;
-        }
-        let bytes = item.payload;
-        if (method === "RunPoll") {
-          const wrapper = wire.decode("aiserver.v1.BidiPollResponse", bytes);
-          if (wrapper.eof) continue;
-          expect(Number(wrapper.seqno)).toBe(outputSeqno++);
-          bytes = Buffer.from(wrapper.data, "hex");
-        }
-        const event = wire.decode("agent.v1.AgentServerMessage", bytes).message;
-        if (
-          event.case === "interactionUpdate" &&
-          event.value.message.case === "textDelta"
-        )
-          text += event.value.message.value.text;
-        if (event.case === "kvServerMessage")
-          await append(
-            ++seqno,
-            {
-              message: {
-                case: "kvClientMessage",
-                value: {
-                  id: event.value.id,
-                  message: { case: "setBlobResult", value: {} },
-                },
-              },
-            },
-            true,
-          );
-      }
-    })();
-    await append(1, { message: { case: "clientHeartbeat", value: {} } }, true);
-    await append(0, initial);
-    await append(0, initial);
-    await reading;
-    expect(terminal).toEqual({});
-    expect(text).toBe("Fallback works");
-    session.destroy();
+    expect(result.terminal).toEqual({});
+    expect(execution.message.value.parsingResult.parsingFailed).toBe(true);
+    expect(execution.message.value.parsingResult.executableCommands).toEqual([]);
+    expect(execution.message.value.skipApproval).toBe(false);
   },
 );
 
-it.each([
-  "fixture",
-  ...(existsSync("/Applications/Cursor.app") ? ["installed"] : []),
-])(
+it.each(["RunSSE", "RunPoll"])("supports %s with hex BidiAppend and out-of-order input", async (method) => {
+  const wire = wireFixture();
+  const { origin } = await startup(wire, () => ({
+    content: "Fallback works",
+  }));
+  const requestId = "fallback-run";
+  const input = method === "RunSSE" ? { requestId } : { requestId: { requestId }, startRequest: true };
+  const type = method === "RunSSE" ? "aiserver.v1.BidiRequestId" : "aiserver.v1.BidiPollRequest";
+  const session = connect(origin);
+  cleanup.push(() => session.destroy());
+  const stream = session.request({
+    ":method": "POST",
+    ":path": `/agent.v1.AgentService/${method}`,
+    "content-type": "application/connect+proto",
+  });
+  stream.end(frame(wire.encode(type, input)));
+  const append = async (seqno: number, message: any, binary = false) => {
+    const bytes = wire.encode("agent.v1.AgentClientMessage", message);
+    const request = session.request({
+      ":method": "POST",
+      ":path": "/aiserver.v1.BidiService/BidiAppend",
+      "content-type": "application/proto",
+    });
+    const encoded = wire.encode("aiserver.v1.BidiAppendRequest", {
+      requestId: { requestId },
+      appendSeqno: BigInt(seqno),
+      ...(binary ? { dataBinary: bytes } : { data: bytes.toString("hex") }),
+    });
+    // Headerless gzip matches the observed native HTTP/1 proxy transport.
+    request.end(binary ? gzipSync(encoded) : encoded);
+    const [headers] = await once(request, "response");
+    expect(headers[":status"]).toBe(200);
+    for await (const _chunk of request) {
+      /* consume acknowledgement */
+    }
+  };
+  const initial = runMessage({
+    action: {
+      action: {
+        case: "userMessageAction",
+        value: {
+          userMessage: { text: "Hello" },
+          requestContext: { env: { workspacePaths: ["/workspace"] } },
+        },
+      },
+    },
+  });
+  let seqno = 1;
+  let outputSeqno = 0;
+  let text = "";
+  let terminal: any;
+  const reading = (async () => {
+    for await (const item of decodeFrames(stream)) {
+      if (item.flags === 2) {
+        terminal = JSON.parse(item.payload.toString());
+        break;
+      }
+      let bytes = item.payload;
+      if (method === "RunPoll") {
+        const wrapper = wire.decode("aiserver.v1.BidiPollResponse", bytes);
+        if (wrapper.eof) continue;
+        expect(Number(wrapper.seqno)).toBe(outputSeqno++);
+        bytes = Buffer.from(wrapper.data, "hex");
+      }
+      const event = wire.decode("agent.v1.AgentServerMessage", bytes).message;
+      if (event.case === "interactionUpdate" && event.value.message.case === "textDelta")
+        text += event.value.message.value.text;
+      if (event.case === "kvServerMessage")
+        await append(
+          ++seqno,
+          {
+            message: {
+              case: "kvClientMessage",
+              value: {
+                id: event.value.id,
+                message: { case: "setBlobResult", value: {} },
+              },
+            },
+          },
+          true,
+        );
+    }
+  })();
+  await append(1, { message: { case: "clientHeartbeat", value: {} } }, true);
+  await append(0, initial);
+  await append(0, initial);
+  await reading;
+  expect(terminal).toEqual({});
+  expect(text).toBe("Fallback works");
+  session.destroy();
+});
+
+it.each(["fixture", ...(existsSync("/Applications/Cursor.app") ? ["installed"] : [])])(
   "applies exact edits through native read and write (%s)",
   async (variant) => {
-    const wire =
-      variant === "installed"
-        ? await CursorWire.load("/Applications/Cursor.app")
-        : wireFixture();
+    const wire = variant === "installed" ? await CursorWire.load("/Applications/Cursor.app") : wireFixture();
     const { origin } = await startup(wire, (_body, count) =>
       count === 1
         ? {
@@ -895,8 +778,7 @@ it.each([
                 id: "edit-1",
                 function: {
                   name: "edit_file",
-                  arguments:
-                    '{"path":"/workspace/file","old_text":"before","new_text":"after"}',
+                  arguments: '{"path":"/workspace/file","old_text":"before","new_text":"after"}',
                 },
               },
             ],
@@ -904,38 +786,29 @@ it.each([
         : { content: "Edited" },
     );
     const execs: any[] = [];
-    const result = await exchange(
-      wire,
-      origin,
-      runMessage(),
-      new Map(),
-      (exec) => {
-        execs.push(exec);
-        return exec.message.case === "readArgs"
-          ? {
-              case: "readResult",
-              value: {
-                result: {
-                  case: "success",
-                  value: {
-                    output: { case: "content", value: "text before text" },
-                  },
+    const result = await exchange(wire, origin, runMessage(), new Map(), (exec) => {
+      execs.push(exec);
+      return exec.message.case === "readArgs"
+        ? {
+            case: "readResult",
+            value: {
+              result: {
+                case: "success",
+                value: {
+                  output: { case: "content", value: "text before text" },
                 },
               },
-            }
-          : {
-              case: "writeResult",
-              value: {
-                result: { case: "success", value: { path: "/workspace/file" } },
-              },
-            };
-      },
-    );
+            },
+          }
+        : {
+            case: "writeResult",
+            value: {
+              result: { case: "success", value: { path: "/workspace/file" } },
+            },
+          };
+    });
     expect(result.terminal).toEqual({});
-    expect(execs.map((exec) => exec.message.case)).toEqual([
-      "readArgs",
-      "writeArgs",
-    ]);
+    expect(execs.map((exec) => exec.message.case)).toEqual(["readArgs", "writeArgs"]);
     expect(execs[1].message.value.fileText).toBe("text after text");
   },
 );
@@ -959,10 +832,7 @@ it("cancels pending execution when the editor cancels a run", async () => {
       terminal = JSON.parse(item.payload.toString());
       break;
     }
-    const event = wire.decode(
-      "agent.v1.AgentServerMessage",
-      item.payload,
-    ).message;
+    const event = wire.decode("agent.v1.AgentServerMessage", item.payload).message;
     if (event.case === "execServerMessage")
       stream.write(
         frame(
@@ -987,9 +857,7 @@ it.skipIf(!existsSync("/Applications/Cursor.app"))(
     const wire = await CursorWire.load("/Applications/Cursor.app");
     let name: string;
     const { origin, requests } = await startup(wire, (body, count) => {
-      name = body.tools.find((tool: any) =>
-        tool.function.name.startsWith("mcp_"),
-      ).function.name;
+      name = body.tools.find((tool: any) => tool.function.name.startsWith("mcp_")).function.name;
       return count === 1
         ? {
             tool_calls: [
@@ -1010,25 +878,18 @@ it.skipIf(!existsSync("/Applications/Cursor.app"))(
       providerIdentifier: "example",
       toolName: "echo",
       description: "Echo input",
-      inputSchemaJson:
-        '{"type":"object","properties":{"text":{"type":"string"},"nested":{"type":"object"}}}',
+      inputSchemaJson: '{"type":"object","properties":{"text":{"type":"string"},"nested":{"type":"object"}}}',
     };
     let execution: any;
-    const result = await exchange(
-      wire,
-      origin,
-      runMessage({ mcpTools: { mcpTools: [mcp] } }),
-      new Map(),
-      (exec) => {
-        execution = exec;
-        return {
-          case: "mcpResult",
-          value: {
-            result: { case: "success", value: { content: [], isError: false } },
-          },
-        };
-      },
-    );
+    const result = await exchange(wire, origin, runMessage({ mcpTools: { mcpTools: [mcp] } }), new Map(), (exec) => {
+      execution = exec;
+      return {
+        case: "mcpResult",
+        value: {
+          result: { case: "success", value: { content: [], isError: false } },
+        },
+      };
+    });
     expect(result.terminal).toEqual({});
     expect(execution.message.case).toBe("mcpArgs");
     expect(execution.message.value.skipApproval).toBe(false);

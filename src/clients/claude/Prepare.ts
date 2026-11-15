@@ -49,10 +49,7 @@ export const prepareClaude = Effect.fn("prepareClaude")(function* ({ args, conne
   const mcp =
     servers.length === 0
       ? []
-      : [
-          "--mcp-config",
-          JSON.stringify(claudeMcpConfig(servers, connection.baseUrl, helperCommand("mcp-headers"))),
-        ];
+      : ["--mcp-config", JSON.stringify(claudeMcpConfig(servers, connection.baseUrl, helperCommand("mcp-headers")))];
   return {
     env: launchEnv,
     args: ["--settings", JSON.stringify(settings), ...mcp, ...config.args],

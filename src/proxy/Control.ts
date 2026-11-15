@@ -6,8 +6,8 @@ import { dirname } from "node:path";
 
 import type { Connection } from "../config/Connection.ts";
 
-import { configFile } from "../config/Credentials.ts";
 import { loginId } from "../auth/Identity.ts";
+import { configFile } from "../config/Credentials.ts";
 import { CliError } from "../Errors.ts";
 import { selfCommand } from "../process/Self.ts";
 import { requireSetup, type ProxySetup } from "./State.ts";
@@ -30,7 +30,12 @@ export const ProxyStatus = Schema.Struct({
 export type ProxyStatus = typeof ProxyStatus.Type;
 
 export const CursorSession = Schema.Struct({
-  account: Schema.Struct({ id: Schema.String, email: Schema.String, token: Schema.String, refreshToken: Schema.String }),
+  account: Schema.Struct({
+    id: Schema.String,
+    email: Schema.String,
+    token: Schema.String,
+    refreshToken: Schema.String,
+  }),
   modelIds: Schema.Array(Schema.String),
 });
 export type CursorSession = typeof CursorSession.Type;
@@ -110,7 +115,10 @@ export const cursorSession = (setup: ProxySetup) =>
       const failure = reply ? decodeError(reply.body) : undefined;
       return Effect.fail(
         new CliError({
-          message: failure?._tag === "Some" ? failure.value.error : "The Impact proxy did not return a Cursor session. Run impact proxy restart.",
+          message:
+            failure?._tag === "Some"
+              ? failure.value.error
+              : "The Impact proxy did not return a Cursor session. Run impact proxy restart.",
         }),
       );
     }),
@@ -121,7 +129,8 @@ export const requireProxy = (connection: Connection) =>
   Effect.gen(function* () {
     const setup = yield* requireSetup;
     const status = yield* proxyStatus(setup);
-    if (!status) return yield* new CliError({ message: "The Impact proxy is not running. Start it with impact proxy start." });
+    if (!status)
+      return yield* new CliError({ message: "The Impact proxy is not running. Start it with impact proxy start." });
     if (status.login === undefined)
       return yield* new CliError({ message: "The Impact proxy finds no Impact login. Run impact login." });
     // The proxy reads the saved login, or the IMPACT_API_KEY it was started with.
@@ -143,7 +152,10 @@ const waitUntil = async <A>(check: () => Promise<A | undefined>, timeout: number
 
 const lastError = (path: string) => {
   try {
-    const lines = readFileSync(path, "utf8").split("\n").map((line) => line.trim()).filter(Boolean);
+    const lines = readFileSync(path, "utf8")
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean);
     return lines.at(-1);
   } catch {
     return undefined;
@@ -190,7 +202,9 @@ export const startProxy = (setup: ProxySetup) =>
         return { status, started: true };
       },
       catch: (error) =>
-        error instanceof CliError ? error : new CliError({ message: `Cannot start the Impact proxy. Log: ${setup.paths.log}` }),
+        error instanceof CliError
+          ? error
+          : new CliError({ message: `Cannot start the Impact proxy. Log: ${setup.paths.log}` }),
     });
   });
 
@@ -216,12 +230,16 @@ export const stopProxy = Effect.fn("stopProxy")(function* (setup: ProxySetup) {
           current.pid <= 0 ||
           current.pid > 0x7fffffff ||
           current.pid === process.pid
-        ) throw new Error("The running proxy identity changed or its PID is invalid.");
+        )
+          throw new Error("The running proxy identity changed or its PID is invalid.");
         process.kill(current.pid, "SIGTERM");
       } else if (reply?.status !== 202) {
         throw new Error("The running proxy did not accept authenticated shutdown.");
       }
-      const stopped = await waitUntil(async () => ((await Effect.runPromise(proxyStatus(setup))) ? undefined : true), 5000);
+      const stopped = await waitUntil(
+        async () => ((await Effect.runPromise(proxyStatus(setup))) ? undefined : true),
+        5000,
+      );
       if (!stopped) throw new Error("The proxy did not stop in time.");
     },
     catch: () => new CliError({ message: "Cannot stop the Impact proxy." }),

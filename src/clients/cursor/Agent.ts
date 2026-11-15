@@ -1,11 +1,12 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Http2ServerRequest, Http2ServerResponse } from "node:http2";
 
+import { Schema } from "effect";
 import { createHash, randomUUID } from "node:crypto";
 import { gunzipSync } from "node:zlib";
-import { Schema } from "effect";
 
 import type { Connection } from "../../config/Connection.ts";
+
 import { ProtocolError, streamChat, type ChatMessage } from "./Impact.ts";
 import { CURSOR_AGENT_PROMPT, cursorInstructions, selectedInstructions } from "./Instructions.ts";
 import { CursorWire, decodeFrames, endFrame, frame } from "./Wire.ts";
@@ -121,29 +122,24 @@ const definitions = [
     ["pattern"],
   ],
 ] as const;
-const toolDefinitions = definitions.map(
-  ([name, description, properties, required]) => ({
-    type: "function",
-    function: {
-      name,
-      description,
-      parameters: {
-        type: "object",
-        properties,
-        required,
-        additionalProperties: false,
-      },
+const toolDefinitions = definitions.map(([name, description, properties, required]) => ({
+  type: "function",
+  function: {
+    name,
+    description,
+    parameters: {
+      type: "object",
+      properties,
+      required,
+      additionalProperties: false,
     },
-  }),
-);
+  },
+}));
 
 const errorOf = (cause: unknown): ProtocolError =>
   cause instanceof ProtocolError
     ? cause
-    : new ProtocolError(
-        "internal",
-        "The local Cursor adapter could not process this request.",
-      );
+    : new ProtocolError("internal", "The local Cursor adapter could not process this request.");
 const debugFailure = (cause: unknown) => {
   if (process.env.IMPACT_CURSOR_DEBUG !== "1") return;
   const error = cause instanceof Error ? cause : undefined;
@@ -170,10 +166,7 @@ function shellAnalysis(command: string): Native {
   // This intentionally accepts only literal unquoted words. Native permissions
   // must review shell syntax that we cannot analyze; a false clean AST could
   // incorrectly let an operator, substitution or redirect inherit an allowlist.
-  const literal =
-    /^[a-zA-Z0-9_./:@%+-]+(?:[ \t]+[a-zA-Z0-9_./:@%,+=-]+)*$/.test(
-      command.trim(),
-    );
+  const literal = /^[a-zA-Z0-9_./:@%+-]+(?:[ \t]+[a-zA-Z0-9_./:@%,+=-]+)*$/.test(command.trim());
   if (!literal)
     return {
       parsingFailed: true,
@@ -201,11 +194,7 @@ function shellAnalysis(command: string): Native {
 /** Each run owns its buffers, client-side execution IDs and cancellation. No tool is executed by the CLI. */
 // Keep reference material out of provider instructions: ChatGPT limits the
 // aggregate system/developer field to 1,048,576 characters.
-export function prepareAgentContext(
-  messages: ChatMessage[],
-  system: string,
-  references: string,
-): void {
+export function prepareAgentContext(messages: ChatMessage[], system: string, references: string): void {
   if (system.length > 1_000_000)
     throw new ProtocolError(
       "resource_exhausted",
@@ -213,8 +202,7 @@ export function prepareAgentContext(
     );
   const seen = new Set([system]);
   const history = messages.filter((message) => {
-    if (message.role !== "system" || typeof message.content !== "string")
-      return true;
+    if (message.role !== "system" || typeof message.content !== "string") return true;
     if (seen.has(message.content)) return false;
     seen.add(message.content);
     return true;
@@ -223,12 +211,17 @@ export function prepareAgentContext(
   // Preserve them as context instead of concatenating them into instructions.
   const conversation = history.map((message): ChatMessage =>
     message.role === "system"
-      ? { role: "user", content: `Previous Cursor instructions and context:\n${
-          typeof message.content === "string" ? message.content : JSON.stringify(message.content)
-        }` }
+      ? {
+          role: "user",
+          content: `Previous Cursor instructions and context:\n${
+            typeof message.content === "string" ? message.content : JSON.stringify(message.content)
+          }`,
+        }
       : message,
   );
-  messages.splice(0, messages.length,
+  messages.splice(
+    0,
+    messages.length,
     { role: "system", content: system },
     ...conversation,
     ...(references ? [{ role: "user" as const, content: `Files attached by Cursor:\n${references}` }] : []),
@@ -261,13 +254,7 @@ class Run {
     readonly modelIds: readonly string[],
   ) {
     this.deadline = setTimeout(
-      () =>
-        this.fail(
-          new ProtocolError(
-            "deadline_exceeded",
-            "The agent run exceeded ten minutes.",
-          ),
-        ),
+      () => this.fail(new ProtocolError("deadline_exceeded", "The agent run exceeded ten minutes.")),
       600_000,
     );
     this.deadline.unref();
@@ -285,10 +272,7 @@ class Run {
     if (this.finished) return;
     const bytes = this.wire.encode(SERVER, message);
     if (this.outputBytes + bytes.length > MAX_BYTES)
-      throw new ProtocolError(
-        "resource_exhausted",
-        "The editor is not consuming the agent stream.",
-      );
+      throw new ProtocolError("resource_exhausted", "The editor is not consuming the agent stream.");
     this.output.push(bytes);
     this.outputBytes += bytes.length;
     this.wake.resolve();
@@ -332,10 +316,7 @@ class Run {
     switch (part?.case) {
       case "runRequest":
         if (this.started)
-          throw new ProtocolError(
-            "invalid_argument",
-            "An agent stream can contain only one run request.",
-          );
+          throw new ProtocolError("invalid_argument", "An agent stream can contain only one run request.");
         this.started = true;
         void this.execute(part.value).catch((error) => this.fail(error));
         return;
@@ -344,32 +325,17 @@ class Run {
         return;
       case "conversationAction":
         if (part.value.action?.case === "cancelAction") {
-          this.fail(
-            new ProtocolError("canceled", "Agent canceled in the editor."),
-          );
+          this.fail(new ProtocolError("canceled", "Agent canceled in the editor."));
           return;
         }
-        throw new ProtocolError(
-          "unimplemented",
-          "This agent action requires starting a new run.",
-        );
+        throw new ProtocolError("unimplemented", "This agent action requires starting a new run.");
       case "kvClientMessage":
       case "execClientMessage": {
         const reply = part.value;
         const task = this.pending.get(reply.id);
-        if (!task)
-          throw new ProtocolError(
-            "invalid_argument",
-            "Unexpected native execution response ID.",
-          );
-        if (
-          reply.message?.case !== task.expected ||
-          (reply.execId && task.execId && reply.execId !== task.execId)
-        )
-          throw new ProtocolError(
-            "invalid_argument",
-            "The native execution response does not match its request.",
-          );
+        if (!task) throw new ProtocolError("invalid_argument", "Unexpected native execution response ID.");
+        if (reply.message?.case !== task.expected || (reply.execId && task.execId && reply.execId !== task.execId))
+          throw new ProtocolError("invalid_argument", "The native execution response does not match its request.");
         this.pending.delete(reply.id);
         task.resolve(reply.message.value);
         return;
@@ -392,38 +358,21 @@ class Run {
         return;
       }
       default:
-        throw new ProtocolError(
-          "unimplemented",
-          `Unsupported native agent message: ${part?.case ?? "empty"}.`,
-        );
+        throw new ProtocolError("unimplemented", `Unsupported native agent message: ${part?.case ?? "empty"}.`);
     }
   }
 
   append(seqno: number, payload: Buffer) {
-    if (
-      !Number.isSafeInteger(seqno) ||
-      seqno < 0 ||
-      seqno > this.nextAppend + 64
-    )
-      throw new ProtocolError(
-        "invalid_argument",
-        "Invalid agent append sequence.",
-      );
+    if (!Number.isSafeInteger(seqno) || seqno < 0 || seqno > this.nextAppend + 64)
+      throw new ProtocolError("invalid_argument", "Invalid agent append sequence.");
     if (seqno < this.nextAppend) return; // The editor retries acknowledged appends after transport errors.
     const prior = this.appendBuffer.get(seqno);
     if (prior) {
-      if (!prior.equals(payload))
-        throw new ProtocolError(
-          "invalid_argument",
-          "Conflicting agent append sequence.",
-        );
+      if (!prior.equals(payload)) throw new ProtocolError("invalid_argument", "Conflicting agent append sequence.");
       return;
     }
     if (this.appendBytes + payload.length > MAX_BYTES)
-      throw new ProtocolError(
-        "resource_exhausted",
-        "Too much pending agent input.",
-      );
+      throw new ProtocolError("resource_exhausted", "Too much pending agent input.");
     this.appendBuffer.set(seqno, payload);
     this.appendBytes += payload.length;
     while (this.appendBuffer.has(this.nextAppend)) {
@@ -440,19 +389,13 @@ class Run {
     value: Native,
     expected: string,
   ): Promise<Native> {
-    if (this.controller.signal.aborted)
-      throw this.error ?? new ProtocolError("canceled", "Agent canceled.");
+    if (this.controller.signal.aborted) throw this.error ?? new ProtocolError("canceled", "Agent canceled.");
     const id = this.nextId++;
     const execId = channel === "execServerMessage" ? randomUUID() : undefined;
     const reply = Promise.withResolvers<Native>();
     const timer = setTimeout(() => {
       this.pending.delete(id);
-      reply.reject(
-        new ProtocolError(
-          "deadline_exceeded",
-          "The editor did not return a native execution result.",
-        ),
-      );
+      reply.reject(new ProtocolError("deadline_exceeded", "The editor did not return a native execution result."));
     }, WAIT_MS);
     timer.unref();
     this.pending.set(id, {
@@ -480,32 +423,17 @@ class Run {
     const key = byteKey(id);
     if (this.blobs.has(key)) return;
     if (this.blobBytes + bytes.length > MAX_BYTES)
-      throw new ProtocolError(
-        "resource_exhausted",
-        "Conversation blobs exceed 8 MiB.",
-      );
+      throw new ProtocolError("resource_exhausted", "Conversation blobs exceed 8 MiB.");
     this.blobs.set(key, bytes);
     this.blobBytes += bytes.length;
   }
   async blob(id: Uint8Array): Promise<Buffer> {
-    if (!id?.length)
-      throw new ProtocolError(
-        "data_loss",
-        "Conversation contains an empty blob reference.",
-      );
+    if (!id?.length) throw new ProtocolError("data_loss", "Conversation contains an empty blob reference.");
     const cached = this.blobs.get(byteKey(id));
     if (cached) return cached;
-    const response = await this.call(
-      "kvServerMessage",
-      "getBlobArgs",
-      { blobId: id },
-      "getBlobResult",
-    );
+    const response = await this.call("kvServerMessage", "getBlobArgs", { blobId: id }, "getBlobResult");
     if (response.error || !response.blobData?.length)
-      throw new ProtocolError(
-        "data_loss",
-        "A conversation blob is missing from the editor.",
-      );
+      throw new ProtocolError("data_loss", "A conversation blob is missing from the editor.");
     const bytes = Buffer.from(response.blobData);
     this.cacheBlob(id, bytes);
     return bytes;
@@ -514,38 +442,21 @@ class Run {
     const bytes = this.wire.encode(`agent.v1.${type}`, value);
     const id = createHash("sha256").update(bytes).digest();
     this.cacheBlob(id, bytes);
-    const result = await this.call(
-      "kvServerMessage",
-      "setBlobArgs",
-      { blobId: id, blobData: bytes },
-      "setBlobResult",
-    );
-    if (result.error)
-      throw new ProtocolError(
-        "data_loss",
-        "The editor could not persist the conversation.",
-      );
+    const result = await this.call("kvServerMessage", "setBlobArgs", { blobId: id, blobData: bytes }, "setBlobResult");
+    if (result.error) throw new ProtocolError("data_loss", "The editor could not persist the conversation.");
     return id;
   }
 
   async userContent(user: Native): Promise<string | unknown[]> {
-    let content =
-      user.text ||
-      (user.textBlobId?.length
-        ? (await this.blob(user.textBlobId)).toString("utf8")
-        : "");
+    let content = user.text || (user.textBlobId?.length ? (await this.blob(user.textBlobId)).toString("utf8") : "");
     const selected = user.selectedContext;
     if (selected) {
-      const snippets = [
-        ...(selected.files ?? []),
-        ...(selected.codeSelections ?? []),
-      ].map(
+      const snippets = [...(selected.files ?? []), ...(selected.codeSelections ?? [])].map(
         (file) => `File: ${file.path || file.relativePath}\n${file.content}`,
       );
       snippets.push(...(selected.extraContext ?? []));
       snippets.push(...selectedInstructions(selected));
-      if (snippets.length)
-        content += `\n\nSelected editor context:\n${snippets.join("\n\n")}`;
+      if (snippets.length) content += `\n\nSelected editor context:\n${snippets.join("\n\n")}`;
       const images: unknown[] = [];
       for (const image of selected.selectedImages ?? []) {
         const data = image.dataOrBlobId;
@@ -558,16 +469,10 @@ class Run {
                 ? data.value.data
                 : undefined;
         if (!bytes?.length)
-          throw new ProtocolError(
-            "unimplemented",
-            "This attached image format is not available to the local adapter.",
-          );
+          throw new ProtocolError("unimplemented", "This attached image format is not available to the local adapter.");
         const mimeType = image.mimeType || "image/png";
         if (!/^image\/(png|jpeg|webp|gif)$/.test(mimeType))
-          throw new ProtocolError(
-            "invalid_argument",
-            "Unsupported image media type.",
-          );
+          throw new ProtocolError("invalid_argument", "Unsupported image media type.");
         images.push({
           type: "image_url",
           image_url: {
@@ -593,55 +498,30 @@ class Run {
         value = Schema.decodeUnknownSync(
           Schema.Struct({
             role: Schema.Literals(["system", "user", "assistant", "tool"]),
-            content: Schema.Union([
-              Schema.String,
-              Schema.Array(Schema.Unknown),
-              Schema.Null,
-            ]),
+            content: Schema.Union([Schema.String, Schema.Array(Schema.Unknown), Schema.Null]),
           }),
         )(JSON.parse((await this.blob(id)).toString("utf8")));
       } catch (error) {
         if (error instanceof ProtocolError) throw error;
-        throw new ProtocolError(
-          "data_loss",
-          "Invalid root conversation message.",
-        );
+        throw new ProtocolError("data_loss", "Invalid root conversation message.");
       }
       messages.push(value);
     }
     if ((state.turns?.length ?? 0) > 128)
-      throw new ProtocolError(
-        "resource_exhausted",
-        "Conversation exceeds 128 native turns.",
-      );
+      throw new ProtocolError("resource_exhausted", "Conversation exceeds 128 native turns.");
     for (const id of state.turns ?? []) {
-      const turn = this.wire.decode(
-        "agent.v1.ConversationTurnStructure",
-        await this.blob(id),
-      ).turn;
+      const turn = this.wire.decode("agent.v1.ConversationTurnStructure", await this.blob(id)).turn;
       if (turn.case !== "agentConversationTurn")
-        throw new ProtocolError(
-          "unimplemented",
-          "This native conversation turn type is not supported.",
-        );
+        throw new ProtocolError("unimplemented", "This native conversation turn type is not supported.");
       const value = turn.value;
       if (value.userMessage?.length)
         messages.push({
           role: "user",
-          content: await this.userContent(
-            this.wire.decode(
-              "agent.v1.UserMessage",
-              await this.blob(value.userMessage),
-            ),
-          ),
+          content: await this.userContent(this.wire.decode("agent.v1.UserMessage", await this.blob(value.userMessage))),
         });
       for (const stepId of value.steps ?? []) {
-        const step = this.wire.decode(
-          "agent.v1.ConversationStep",
-          await this.blob(stepId),
-        ).message;
-        if (step.case === "assistantMessage")
-          messages.push({ role: "assistant", content: step.value.text });
+        const step = this.wire.decode("agent.v1.ConversationStep", await this.blob(stepId)).message;
+        if (step.case === "assistantMessage") messages.push({ role: "assistant", content: step.value.text });
         else if (step.case === "toolCall") {
           const call = step.value;
           const tool = call.tool;
@@ -655,11 +535,7 @@ class Run {
             mcpToolCall: tool.case === "mcpToolCall" ? mcpName(args) : "",
           };
           const name = nativeNames[tool.case];
-          if (!name)
-            throw new ProtocolError(
-              "unimplemented",
-              `Cannot recover native tool ${tool.case}.`,
-            );
+          if (!name) throw new ProtocolError("unimplemented", `Cannot recover native tool ${tool.case}.`);
           const original =
             tool.case === "shellToolCall"
               ? {
@@ -680,10 +556,7 @@ class Run {
                     }
                   : tool.case === "mcpToolCall"
                     ? Object.fromEntries(
-                        Object.entries(args.args ?? {}).map(([key, value]) => [
-                          key,
-                          (value as any).toJson(),
-                        ]),
+                        Object.entries(args.args ?? {}).map(([key, value]) => [key, (value as any).toJson()]),
                       )
                     : args;
           messages.push({
@@ -704,10 +577,7 @@ class Run {
           });
         }
         if (messages.length > 250)
-          throw new ProtocolError(
-            "resource_exhausted",
-            "Conversation exceeds the message limit.",
-          );
+          throw new ProtocolError("resource_exhausted", "Conversation exceeds the message limit.");
       }
     }
     return messages;
@@ -715,34 +585,21 @@ class Run {
 
   importedHistory(history: Native): ChatMessage[] {
     if ((history.messages?.length ?? 0) > 250)
-      throw new ProtocolError(
-        "resource_exhausted",
-        "Imported conversation exceeds 250 messages.",
-      );
+      throw new ProtocolError("resource_exhausted", "Imported conversation exceeds 250 messages.");
     return (history.messages ?? []).map((entry: Native): ChatMessage => {
       const message = entry.message;
       if (!["user", "assistant", "tool"].includes(message?.case))
-        throw new ProtocolError(
-          "unimplemented",
-          "Unknown imported conversation message.",
-        );
+        throw new ProtocolError("unimplemented", "Unknown imported conversation message.");
       const values = message.value.content ?? [];
       const content: unknown[] = [];
       const calls: unknown[] = [];
       for (const item of values) {
         const part = item.content;
-        if (part?.case === "text")
-          content.push({ type: "text", text: part.value.text });
+        if (part?.case === "text") content.push({ type: "text", text: part.value.text });
         else if (part?.case === "image") {
           const image = part.value;
-          if (
-            !/^image\/(png|jpeg|gif|webp)$/.test(image.mimeType) ||
-            !/^[\w+/=]+$/.test(image.data)
-          )
-            throw new ProtocolError(
-              "invalid_argument",
-              "Invalid imported conversation image.",
-            );
+          if (!/^image\/(png|jpeg|gif|webp)$/.test(image.mimeType) || !/^[\w+/=]+$/.test(image.data))
+            throw new ProtocolError("invalid_argument", "Invalid imported conversation image.");
           content.push({
             type: "image_url",
             image_url: { url: `data:${image.mimeType};base64,${image.data}` },
@@ -757,10 +614,7 @@ class Run {
             },
           });
         else if (!["reasoning", "redactedReasoning"].includes(part?.case))
-          throw new ProtocolError(
-            "unimplemented",
-            "Unknown imported conversation content.",
-          );
+          throw new ProtocolError("unimplemented", "Unknown imported conversation content.");
       }
       const plainText = content.every((part: any) => part.type === "text")
         ? content.map((part: any) => part.text).join("\n")
@@ -769,9 +623,7 @@ class Run {
         role: message.case,
         content: plainText,
         ...(calls.length ? { tool_calls: calls } : {}),
-        ...(message.case === "tool"
-          ? { tool_call_id: message.value.toolCallId }
-          : {}),
+        ...(message.case === "tool" ? { tool_call_id: message.value.toolCallId } : {}),
       };
     });
   }
@@ -787,50 +639,25 @@ class Run {
         ["mcpsBlobId", "RequestContextMcpsPart"],
       ]) {
         if (parts[ref!]?.length)
-          Object.assign(
-            context,
-            this.wire.decode(`agent.v1.${type}`, await this.blob(parts[ref!])),
-          );
+          Object.assign(context, this.wire.decode(`agent.v1.${type}`, await this.blob(parts[ref!])));
       }
     }
     if (!context?.env) {
-      const result = await this.call(
-        "execServerMessage",
-        "requestContextArgs",
-        {},
-        "requestContextResult",
-      );
-      if (
-        result.result?.case !== "success" ||
-        !result.result.value.requestContext
-      )
-        throw new ProtocolError(
-          "failed_precondition",
-          "The editor could not provide workspace context.",
-        );
+      const result = await this.call("execServerMessage", "requestContextArgs", {}, "requestContextResult");
+      if (result.result?.case !== "success" || !result.result.value.requestContext)
+        throw new ProtocolError("failed_precondition", "The editor could not provide workspace context.");
       context = { ...result.result.value.requestContext, ...context };
     }
     return context;
   }
 
   resultText(result: Native): string {
-    if (!result)
-      throw new ProtocolError(
-        "data_loss",
-        "Native tool did not return a result.",
-      );
+    if (!result) throw new ProtocolError("data_loss", "Native tool did not return a result.");
     const value = result.result?.value ?? result;
     if (value.output?.case === "content") return value.output.value;
-    if (value.content && typeof value.content === "string")
-      return value.content;
-    const content = JSON.stringify(result, (_key, value) =>
-      typeof value === "bigint" ? value.toString() : value,
-    );
-    if (content.length > 1024 * 1024)
-      throw new ProtocolError(
-        "resource_exhausted",
-        "Tool output exceeds 1 MiB.",
-      );
+    if (value.content && typeof value.content === "string") return value.content;
+    const content = JSON.stringify(result, (_key, value) => (typeof value === "bigint" ? value.toString() : value));
+    if (content.length > 1024 * 1024) throw new ProtocolError("resource_exhausted", "Tool output exceeds 1 MiB.");
     return content;
   }
 
@@ -845,41 +672,22 @@ class Run {
     try {
       args = Schema.decodeUnknownSync(object)(JSON.parse(input));
     } catch {
-      throw new ProtocolError(
-        "invalid_argument",
-        `Invalid arguments for ${name}.`,
-      );
+      throw new ProtocolError("invalid_argument", `Invalid arguments for ${name}.`);
     }
     const schema = schemas[name as keyof typeof schemas];
     if (schema) {
       try {
         args = Schema.decodeUnknownSync(schema)(args);
       } catch {
-        throw new ProtocolError(
-          "invalid_argument",
-          `Invalid arguments for ${name}.`,
-        );
+        throw new ProtocolError("invalid_argument", `Invalid arguments for ${name}.`);
       }
-    } else if (!mcps.has(name))
-      throw new ProtocolError(
-        "unimplemented",
-        `Unsupported Impact tool: ${name}.`,
-      );
+    } else if (!mcps.has(name)) throw new ProtocolError("unimplemented", `Unsupported Impact tool: ${name}.`);
     const workspace =
-      context.env?.workspacePaths?.[0] ||
-      context.env?.projectFolder ||
-      context.env?.processWorkingDirectory;
-    let exec: string,
-      expected: string,
-      tool: string,
-      nativeArgs: Native,
-      displayArgs: Native;
+      context.env?.workspacePaths?.[0] || context.env?.projectFolder || context.env?.processWorkingDirectory;
+    let exec: string, expected: string, tool: string, nativeArgs: Native, displayArgs: Native;
     switch (name) {
       case "read_file":
-        if (
-          (args.offset !== undefined && args.offset < 1) ||
-          (args.limit !== undefined && args.limit < 1)
-        )
+        if ((args.offset !== undefined && args.offset < 1) || (args.limit !== undefined && args.limit < 1))
           throw new ProtocolError("invalid_argument", "Invalid file range.");
         exec = "readArgs";
         expected = "readResult";
@@ -907,26 +715,15 @@ class Run {
             { path: args.path, toolCallId: callId },
             "readResult",
           );
-          if (
-            read.result?.case !== "success" ||
-            read.result.value.output?.case !== "content"
-          )
-            throw new ProtocolError(
-              "failed_precondition",
-              "The file could not be read for editing.",
-            );
+          if (read.result?.case !== "success" || read.result.value.output?.case !== "content")
+            throw new ProtocolError("failed_precondition", "The file could not be read for editing.");
           const original: string = read.result.value.output.value;
           if (
             !args.old_text ||
             !original.includes(args.old_text) ||
-            (!args.replace_all &&
-              original.indexOf(args.old_text) !==
-                original.lastIndexOf(args.old_text))
+            (!args.replace_all && original.indexOf(args.old_text) !== original.lastIndexOf(args.old_text))
           )
-            throw new ProtocolError(
-              "failed_precondition",
-              "The edit text is absent or matches more than once.",
-            );
+            throw new ProtocolError("failed_precondition", "The edit text is absent or matches more than once.");
           content = args.replace_all
             ? original.split(args.old_text).join(args.new_text)
             : original.replace(args.old_text, args.new_text);
@@ -991,10 +788,7 @@ class Run {
         expected = "mcpResult";
         tool = "mcpToolCall";
         const values = Object.fromEntries(
-          Object.entries(args).map(([key, value]) => [
-            key,
-            this.wire.type("google.protobuf.Value").fromJson(value),
-          ]),
+          Object.entries(args).map(([key, value]) => [key, this.wire.type("google.protobuf.Value").fromJson(value)]),
         );
         nativeArgs = {
           name: mcp.name,
@@ -1018,12 +812,7 @@ class Run {
       toolCall: call,
       modelCallId: callId,
     });
-    const result = await this.call(
-      "execServerMessage",
-      exec,
-      nativeArgs,
-      expected,
-    );
+    const result = await this.call("execServerMessage", exec, nativeArgs, expected);
     let displayResult = result;
     if (tool === "readToolCall") {
       displayResult =
@@ -1046,10 +835,7 @@ class Run {
               }),
             }
           : { result: oneof("error", { message: this.resultText(result) }) };
-    } else if (
-      tool === "mcpToolCall" &&
-      !["success", "rejected", "permissionDenied"].includes(result.result?.case)
-    )
+    } else if (tool === "mcpToolCall" && !["success", "rejected", "permissionDenied"].includes(result.result?.case))
       displayResult = {
         result: oneof("error", { message: this.resultText(result) }),
       };
@@ -1064,43 +850,25 @@ class Run {
   }
 
   async execute(request: Native) {
-    const model =
-      request.requestedModel?.modelId || request.modelDetails?.modelId;
+    const model = request.requestedModel?.modelId || request.modelDetails?.modelId;
     if (!model || !this.modelIds.includes(model))
-      throw new ProtocolError(
-        "invalid_argument",
-        `Impact model is unavailable: ${model || "empty"}.`,
-      );
+      throw new ProtocolError("invalid_argument", `Impact model is unavailable: ${model || "empty"}.`);
     if ((request.preFetchedBlobs?.length ?? 0) > 1024)
-      throw new ProtocolError(
-        "resource_exhausted",
-        "Too many prefetched conversation blobs.",
-      );
-    for (const entry of request.preFetchedBlobs ?? [])
-      this.cacheBlob(entry.id, Buffer.from(entry.value));
+      throw new ProtocolError("resource_exhausted", "Too many prefetched conversation blobs.");
+    for (const entry of request.preFetchedBlobs ?? []) this.cacheBlob(entry.id, Buffer.from(entry.value));
     const action = request.action?.action;
-    if (action?.case === "cancelAction")
-      throw new ProtocolError("canceled", "Agent canceled.");
+    if (action?.case === "cancelAction") throw new ProtocolError("canceled", "Agent canceled.");
     if (action?.case !== "userMessageAction")
-      throw new ProtocolError(
-        "unimplemented",
-        `Unsupported agent action: ${action?.case ?? "empty"}.`,
-      );
+      throw new ProtocolError("unimplemented", `Unsupported agent action: ${action?.case ?? "empty"}.`);
     const user = action.value.userMessage;
-    if (!user)
-      throw new ProtocolError(
-        "invalid_argument",
-        "Agent request is missing its user message.",
-      );
+    if (!user) throw new ProtocolError("invalid_argument", "Agent request is missing its user message.");
     const state = request.conversationState ?? {};
     const messages = action.value.conversationHistory?.messages?.length
       ? this.importedHistory(action.value.conversationHistory)
       : await this.recover(state);
     const context = await this.context(request, action.value);
-    const system = cursorInstructions(
-      context,
-      request.customSystemPrompt || CURSOR_AGENT_PROMPT,
-      (value) => this.resultText(value),
+    const system = cursorInstructions(context, request.customSystemPrompt || CURSOR_AGENT_PROMPT, (value) =>
+      this.resultText(value),
     );
     const references = Object.entries(context.fileContents ?? {})
       .map(([path, content]) => `File: ${path}\n${content}`)
@@ -1114,28 +882,16 @@ class Run {
     const steps: Buffer[] = [];
     const mcps = new Map<string, Native>();
     const tools: unknown[] = [...toolDefinitions];
-    for (const mcp of [
-      ...(request.mcpTools?.mcpTools ?? []),
-      ...(context.tools ?? []),
-    ]) {
+    for (const mcp of [...(request.mcpTools?.mcpTools ?? []), ...(context.tools ?? [])]) {
       const name = mcpName(mcp);
       if (mcps.has(name)) continue;
       let parameters;
       try {
-        parameters = mcp.inputSchemaJson
-          ? JSON.parse(mcp.inputSchemaJson)
-          : mcp.inputSchema?.toJson();
+        parameters = mcp.inputSchemaJson ? JSON.parse(mcp.inputSchemaJson) : mcp.inputSchema?.toJson();
       } catch {
-        throw new ProtocolError(
-          "invalid_argument",
-          "Invalid MCP input schema.",
-        );
+        throw new ProtocolError("invalid_argument", "Invalid MCP input schema.");
       }
-      if (!parameters)
-        throw new ProtocolError(
-          "invalid_argument",
-          "Missing MCP input schema.",
-        );
+      if (!parameters) throw new ProtocolError("invalid_argument", "Missing MCP input schema.");
       mcps.set(name, mcp);
       tools.push({
         type: "function",
@@ -1144,20 +900,14 @@ class Run {
     }
     const readOnly = user.mode === 2 || user.mode === 3;
     const offered = readOnly
-      ? tools.filter((tool: any) =>
-          ["read_file", "list_dir", "grep"].includes(tool.function.name),
-        )
+      ? tools.filter((tool: any) => ["read_file", "list_dir", "grep"].includes(tool.function.name))
       : tools;
     for (let step = 0; step < MAX_STEPS; step++) {
       this.update("stepStarted", { stepId: BigInt(step) });
-      const calls = new Map<
-        number,
-        { id: string; name: string; arguments: string }
-      >();
+      const calls = new Map<number, { id: string; name: string; arguments: string }>();
       let content = "",
         reasoning = "",
-        usage:
-          { prompt_tokens?: number; completion_tokens?: number } | undefined;
+        usage: { prompt_tokens?: number; completion_tokens?: number } | undefined;
       let finishReason: string | undefined;
       for await (const delta of streamChat(
         this.connection,
@@ -1173,22 +923,12 @@ class Run {
           this.update("thinkingDelta", { text: delta.reasoning });
         }
         if (content.length + reasoning.length > MAX_BYTES)
-          throw new ProtocolError(
-            "resource_exhausted",
-            "Model output exceeds 8 MiB.",
-          );
+          throw new ProtocolError("resource_exhausted", "Model output exceeds 8 MiB.");
         if (delta.usage) usage = delta.usage;
         if (delta.finishReason) finishReason = delta.finishReason;
         for (const part of delta.toolCalls ?? []) {
-          if (
-            !Number.isInteger(part.index) ||
-            part.index < 0 ||
-            part.index >= 32
-          )
-            throw new ProtocolError(
-              "resource_exhausted",
-              "Too many simultaneous tool calls.",
-            );
+          if (!Number.isInteger(part.index) || part.index < 0 || part.index >= 32)
+            throw new ProtocolError("resource_exhausted", "Too many simultaneous tool calls.");
           const call = calls.get(part.index) ?? {
             id: "",
             name: "",
@@ -1198,15 +938,11 @@ class Run {
           if (part.name) call.name += part.name;
           if (part.arguments) call.arguments += part.arguments;
           if (call.arguments.length > 1024 * 1024)
-            throw new ProtocolError(
-              "resource_exhausted",
-              "Tool arguments exceed 1 MiB.",
-            );
+            throw new ProtocolError("resource_exhausted", "Tool arguments exceed 1 MiB.");
           calls.set(part.index, call);
         }
       }
-      if (reasoning)
-        this.update("thinkingCompleted", { thinkingDurationMs: 0 });
+      if (reasoning) this.update("thinkingCompleted", { thinkingDurationMs: 0 });
       if (content)
         steps.push(
           await this.put("ConversationStep", {
@@ -1224,10 +960,7 @@ class Run {
               seen.has(call.id) ||
               !offered.some((tool: any) => tool.function.name === call.name)
             )
-              throw new ProtocolError(
-                "unimplemented",
-                "Impact returned an unknown or invalid tool call.",
-              );
+              throw new ProtocolError("unimplemented", "Impact returned an unknown or invalid tool call.");
             seen.add(call.id);
             return call;
           });
@@ -1241,13 +974,7 @@ class Run {
           })),
         });
         for (const call of complete) {
-          const result = await this.tool(
-            call.name,
-            call.arguments,
-            call.id,
-            context,
-            mcps,
-          );
+          const result = await this.tool(call.name, call.arguments, call.id, context, mcps);
           steps.push(
             await this.put("ConversationStep", {
               message: oneof("toolCall", result.call),
@@ -1266,15 +993,8 @@ class Run {
         continue;
       }
       if (finishReason === "length" || finishReason === "content_filter")
-        throw new ProtocolError(
-          "failed_precondition",
-          `Impact stopped generation: ${finishReason}.`,
-        );
-      if (!content && !reasoning)
-        throw new ProtocolError(
-          "data_loss",
-          "Impact returned an empty assistant response.",
-        );
+        throw new ProtocolError("failed_precondition", `Impact stopped generation: ${finishReason}.`);
+      if (!content && !reasoning) throw new ProtocolError("data_loss", "Impact returned an empty assistant response.");
       const turnId = await this.put("ConversationTurnStructure", {
         turn: oneof("agentConversationTurn", {
           userMessage: userId,
@@ -1290,27 +1010,19 @@ class Run {
       this.emit({ message: oneof("conversationCheckpointUpdate", checkpoint) });
       this.update("stepCompleted", { stepId: BigInt(step), stepDurationMs: 0 });
       this.update("turnEnded", {
-        ...(usage?.prompt_tokens !== undefined
-          ? { inputTokens: BigInt(usage.prompt_tokens) }
-          : {}),
-        ...(usage?.completion_tokens !== undefined
-          ? { outputTokens: BigInt(usage.completion_tokens) }
-          : {}),
+        ...(usage?.prompt_tokens !== undefined ? { inputTokens: BigInt(usage.prompt_tokens) } : {}),
+        ...(usage?.completion_tokens !== undefined ? { outputTokens: BigInt(usage.completion_tokens) } : {}),
       });
       this.emit({ message: oneof("conversationCheckpointUpdate", checkpoint) });
       this.finish();
       return;
     }
-    throw new ProtocolError(
-      "resource_exhausted",
-      "The agent reached the limit of 64 model steps.",
-    );
+    throw new ProtocolError("resource_exhausted", "The agent reached the limit of 64 model steps.");
   }
 }
 
 async function write(res: Response, bytes: Buffer) {
-  if (res.destroyed || res.writableEnded)
-    throw new ProtocolError("canceled", "The editor disconnected.");
+  if (res.destroyed || res.writableEnded) throw new ProtocolError("canceled", "The editor disconnected.");
   if (!res.write(bytes))
     await new Promise<void>((resolve, reject) => {
       const cleanup = () => {
@@ -1328,120 +1040,62 @@ async function write(res: Response, bytes: Buffer) {
       };
       const failed = () => {
         cleanup();
-        reject(
-          new ProtocolError(
-            "unavailable",
-            "Cannot send the native agent stream.",
-          ),
-        );
+        reject(new ProtocolError("unavailable", "Cannot send the native agent stream."));
       };
       res.once("drain", drained);
       res.once("close", closed);
       res.once("error", failed);
     });
 }
-async function unaryInput(
-  req: Request,
-  wire: CursorWire,
-  type: string,
-  json: boolean,
-) {
+async function unaryInput(req: Request, wire: CursorWire, type: string, json: boolean) {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const bytes of req) {
     size += bytes.length;
-    if (size > MAX_BYTES)
-      throw new ProtocolError(
-        "resource_exhausted",
-        "Agent request exceeds 8 MiB.",
-      );
+    if (size > MAX_BYTES) throw new ProtocolError("resource_exhausted", "Agent request exceeds 8 MiB.");
     chunks.push(Buffer.from(bytes));
   }
   let bytes = Buffer.concat(chunks);
   // Some Cursor HTTP/1 proxy transports omit their request headers. The gzip
   // signature cannot start a valid protobuf message (wire type 7 is invalid).
-  const implicitGzip =
-    !req.headers["content-encoding"] &&
-    bytes[0] === 0x1f &&
-    bytes[1] === 0x8b &&
-    bytes[2] === 8;
+  const implicitGzip = !req.headers["content-encoding"] && bytes[0] === 0x1f && bytes[1] === 0x8b && bytes[2] === 8;
   if (req.headers["content-encoding"] === "gzip" || implicitGzip)
     bytes = gunzipSync(bytes, { maxOutputLength: MAX_BYTES });
-  else if (
-    req.headers["content-encoding"] &&
-    req.headers["content-encoding"] !== "identity"
-  )
-    throw new ProtocolError(
-      "invalid_argument",
-      "Unsupported agent input compression.",
-    );
-  const implicitJson =
-    !json && bytes.subarray(0, 32).toString("utf8").trimStart().startsWith("{");
+  else if (req.headers["content-encoding"] && req.headers["content-encoding"] !== "identity")
+    throw new ProtocolError("invalid_argument", "Unsupported agent input compression.");
+  const implicitJson = !json && bytes.subarray(0, 32).toString("utf8").trimStart().startsWith("{");
   return wire.decode(type, bytes, json || implicitJson);
 }
-async function streamInput(
-  req: Request,
-  wire: CursorWire,
-  type: string,
-  json: boolean,
-) {
+async function streamInput(req: Request, wire: CursorWire, type: string, json: boolean) {
   let input: Native | undefined;
   for await (const item of decodeFrames(req)) {
     if (item.flags === 2) continue;
-    if (input)
-      throw new ProtocolError(
-        "invalid_argument",
-        "Expected one agent transport request.",
-      );
+    if (input) throw new ProtocolError("invalid_argument", "Expected one agent transport request.");
     input = wire.decode(type, item.payload, json);
   }
-  if (!input)
-    throw new ProtocolError(
-      "invalid_argument",
-      "Missing agent transport request.",
-    );
+  if (!input) throw new ProtocolError("invalid_argument", "Missing agent transport request.");
   return input;
 }
 
-export function createAgentBridge(
-  wire: CursorWire,
-  connection: Connection,
-  modelIds: readonly string[],
-) {
+export function createAgentBridge(wire: CursorWire, connection: Connection, modelIds: readonly string[]) {
   const runs = new Map<string, Run>();
   const all = new Set<Run>();
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
   let closed = false;
   const create = () => {
-    if (closed)
-      throw new ProtocolError(
-        "unavailable",
-        "The Cursor adapter is shutting down.",
-      );
-    if (all.size >= MAX_RUNS)
-      throw new ProtocolError(
-        "resource_exhausted",
-        "Too many active Cursor agent runs.",
-      );
+    if (closed) throw new ProtocolError("unavailable", "The Cursor adapter is shutting down.");
+    if (all.size >= MAX_RUNS) throw new ProtocolError("resource_exhausted", "Too many active Cursor agent runs.");
     const run = new Run(wire, connection, modelIds);
     all.add(run);
     return run;
   };
   const get = (id: string) => {
-    if (!id || id.length > 256)
-      throw new ProtocolError(
-        "invalid_argument",
-        "Invalid native agent request ID.",
-      );
+    if (!id || id.length > 256) throw new ProtocolError("invalid_argument", "Invalid native agent request ID.");
     let run = runs.get(id);
     if (!run) {
       if (runs.size >= 64) {
         const expired = [...runs].find(([, value]) => value.finished);
-        if (!expired)
-          throw new ProtocolError(
-            "resource_exhausted",
-            "Too many native agent transport sessions.",
-          );
+        if (!expired) throw new ProtocolError("resource_exhausted", "Too many native agent transport sessions.");
         clearTimeout(timers.get(expired[0]));
         timers.delete(expired[0]);
         runs.delete(expired[0]);
@@ -1453,12 +1107,7 @@ export function createAgentBridge(
         timers.delete(id);
         runs.delete(id);
         all.delete(run!);
-        run!.fail(
-          new ProtocolError(
-            "deadline_exceeded",
-            "Native agent transport expired.",
-          ),
-        );
+        run!.fail(new ProtocolError("deadline_exceeded", "Native agent transport expired."));
       }, 660_000);
       timer.unref();
       timers.set(id, timer);
@@ -1468,11 +1117,7 @@ export function createAgentBridge(
 
   const handleRequest = async (req: Request, res: Response, path: string) => {
     const method = wire.method(path);
-    if (!method)
-      throw new ProtocolError(
-        "unimplemented",
-        "This Cursor version does not define the agent transport.",
-      );
+    if (!method) throw new ProtocolError("unimplemented", "This Cursor version does not define the agent transport.");
     const json = String(req.headers["content-type"] ?? "").includes("json");
     if (path.endsWith("/BidiAppend")) {
       const input = await unaryInput(req, wire, method.input, json);
@@ -1484,10 +1129,7 @@ export function createAgentBridge(
             // valid multi-megabyte context payloads. Scan once without groups.
             const hex = input.data ?? "";
             if (!hex.length || hex.length % 2 !== 0 || /[^0-9a-fA-F]/.test(hex))
-              throw new ProtocolError(
-                "invalid_argument",
-                "Invalid hexadecimal agent append payload.",
-              );
+              throw new ProtocolError("invalid_argument", "Invalid hexadecimal agent append payload.");
             return Buffer.from(input.data, "hex");
           })();
       try {
@@ -1506,27 +1148,16 @@ export function createAgentBridge(
     if (path.endsWith("/Run")) run = create();
     else {
       const input = await streamInput(req, wire, method.input, json);
-      run = get(
-        path.endsWith("/RunPoll")
-          ? input.requestId?.requestId
-          : input.requestId,
-      );
+      run = get(path.endsWith("/RunPoll") ? input.requestId?.requestId : input.requestId);
     }
-    if (run.attached)
-      throw new ProtocolError(
-        "already_exists",
-        "This native agent stream already has a consumer.",
-      );
+    if (run.attached) throw new ProtocolError("already_exists", "This native agent stream already has a consumer.");
     run.attached = true;
     const disconnect = () => {
-      if (!res.writableEnded)
-        run.fail(new ProtocolError("canceled", "The editor disconnected."));
+      if (!res.writableEnded) run.fail(new ProtocolError("canceled", "The editor disconnected."));
     };
     res.on("close", disconnect);
     res.writeHead(200, {
-      "content-type": json
-        ? "application/connect+json"
-        : "application/connect+proto",
+      "content-type": json ? "application/connect+json" : "application/connect+proto",
       "connect-content-encoding": "identity",
     });
     res.flushHeaders?.();
@@ -1537,11 +1168,7 @@ export function createAgentBridge(
             if (item.flags === 2) continue;
             run.input(wire.decode(CLIENT, item.payload, json));
           }
-          if (!run.started)
-            throw new ProtocolError(
-              "invalid_argument",
-              "Missing native agent run request.",
-            );
+          if (!run.started) throw new ProtocolError("invalid_argument", "Missing native agent run request.");
         } catch (error) {
           run.fail(error);
         }
@@ -1551,40 +1178,17 @@ export function createAgentBridge(
       let bytes: Buffer | undefined;
       while ((bytes = await run.take())) {
         const output = path.endsWith("/RunPoll")
-          ? wire.encode(
-              method.output,
-              { seqno: BigInt(run.seqno++), data: bytes.toString("hex") },
-              json,
-            )
+          ? wire.encode(method.output, { seqno: BigInt(run.seqno++), data: bytes.toString("hex") }, json)
           : json
             ? wire.encode(SERVER, wire.decode(SERVER, bytes), true)
             : bytes;
         await write(res, frame(output));
       }
       if (path.endsWith("/RunPoll") && !run.error)
-        await write(
-          res,
-          frame(
-            wire.encode(
-              method.output,
-              { seqno: BigInt(run.seqno), eof: true },
-              json,
-            ),
-          ),
-        );
-      res.end(
-        endFrame(
-          run.error && { code: run.error.code, message: run.error.message },
-        ),
-      );
+        await write(res, frame(wire.encode(method.output, { seqno: BigInt(run.seqno), eof: true }, json)));
+      res.end(endFrame(run.error && { code: run.error.code, message: run.error.message }));
     } finally {
-      if (!run.finished)
-        run.fail(
-          new ProtocolError(
-            "canceled",
-            "The editor stopped consuming the agent stream.",
-          ),
-        );
+      if (!run.finished) run.fail(new ProtocolError("canceled", "The editor stopped consuming the agent stream."));
       res.off("close", disconnect);
       all.delete(run);
       run.blobs.clear();
@@ -1595,11 +1199,7 @@ export function createAgentBridge(
   };
 
   return {
-    handle(
-      req: Request,
-      response: ServerResponse | Http2ServerResponse,
-      path: string,
-    ): boolean {
+    handle(req: Request, response: ServerResponse | Http2ServerResponse, path: string): boolean {
       const res = response as ServerResponse;
       if (
         ![
@@ -1614,8 +1214,7 @@ export function createAgentBridge(
         debugFailure(cause);
         const error = errorOf(cause);
         if (res.destroyed || res.writableEnded) return;
-        if (res.headersSent)
-          res.end(endFrame({ code: error.code, message: error.message }));
+        if (res.headersSent) res.end(endFrame({ code: error.code, message: error.message }));
         else {
           res.writeHead(error.code === "resource_exhausted" ? 429 : 400, {
             "content-type": "application/json",
@@ -1627,8 +1226,7 @@ export function createAgentBridge(
     },
     close() {
       closed = true;
-      for (const run of all)
-        run.fail(new ProtocolError("canceled", "The Cursor adapter closed."));
+      for (const run of all) run.fail(new ProtocolError("canceled", "The Cursor adapter closed."));
       for (const timer of timers.values()) clearTimeout(timer);
       timers.clear();
       runs.clear();

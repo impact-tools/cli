@@ -1,5 +1,5 @@
-import { createServer } from "node:http";
 import { Redacted } from "effect";
+import { createServer } from "node:http";
 
 import { createAgentBridge } from "../../src/clients/cursor/Agent.ts";
 import { CursorWire } from "../../src/clients/cursor/Wire.ts";
@@ -30,11 +30,8 @@ const server = createServer((request, response) => {
 });
 server.listen(0, "127.0.0.1", () => {
   const address = server.address();
-  if (!address || typeof address === "string")
-    throw new Error("Missing test server port");
-  process.stdout.write(
-    JSON.stringify({ port: address.port, runtime: "bun" }) + "\n",
-  );
+  if (!address || typeof address === "string") throw new Error("Missing test server port");
+  process.stdout.write(JSON.stringify({ port: address.port, runtime: "bun" }) + "\n");
 });
 const close = () => {
   bridge.close();

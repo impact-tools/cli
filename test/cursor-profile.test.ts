@@ -1,28 +1,16 @@
 import { NodeServices } from "@effect/platform-node";
 import { Effect, type FileSystem, type Scope } from "effect";
+import { parse } from "jsonc-parser/lib/esm/main.js";
 import { existsSync, realpathSync } from "node:fs";
-import {
-  mkdir,
-  mkdtemp,
-  readFile,
-  rm,
-  stat,
-  symlink,
-  writeFile,
-} from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { parse } from "jsonc-parser/lib/esm/main.js";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import {
-  cursorProfileInUse,
-  prepareCursorProfile,
-  resolveCursorApp,
-} from "../src/clients/cursor/Profile.ts";
 
-const REACTIVE =
-  "src.vs.platform.reactivestorage.browser.reactiveStorageServiceImpl.persistentStorage.applicationUser";
+import { cursorProfileInUse, prepareCursorProfile, resolveCursorApp } from "../src/clients/cursor/Profile.ts";
+
+const REACTIVE = "src.vs.platform.reactivestorage.browser.reactiveStorageServiceImpl.persistentStorage.applicationUser";
 const account = {
   id: "impact-account",
   email: "test@example.com",
@@ -36,12 +24,8 @@ beforeEach(async () => {
 afterEach(async () => {
   await rm(directory, { recursive: true, force: true });
 });
-const run = <A, E>(
-  effect: Effect.Effect<A, E, FileSystem.FileSystem | Scope.Scope>,
-) =>
-  Effect.runPromise(
-    effect.pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-  );
+const run = <A, E>(effect: Effect.Effect<A, E, FileSystem.FileSystem | Scope.Scope>) =>
+  Effect.runPromise(effect.pipe(Effect.scoped, Effect.provide(NodeServices.layer)));
 // The user's real Cursor profile must never feed these tests.
 const noStock = () => join(directory, "no-stock");
 const database = () => join(directory, "User", "globalStorage", "state.vscdb");
@@ -64,19 +48,14 @@ const readRows = () => {
 it("seeds local identity/models while preserving managed history, user settings and JSONC comments", async () => {
   await mkdir(join(directory, "User", "globalStorage"), { recursive: true });
   const db = new DatabaseSync(database());
-  db.exec(
-    "CREATE TABLE ItemTable (key TEXT UNIQUE ON CONFLICT REPLACE,value BLOB)",
-  );
+  db.exec("CREATE TABLE ItemTable (key TEXT UNIQUE ON CONFLICT REPLACE,value BLOB)");
   const insert = db.prepare("INSERT INTO ItemTable VALUES (?,?)");
   insert.run("composer.history", "keep-history");
   insert.run("cursorAuth/accessToken", "old-cursor-session");
   insert.run("cursorAuth/openAIKey", "old-key");
   insert.run("secret://cursorAuth/openAIKey", "encrypted-old-key");
   insert.run("secret://extension-keep", "encrypted-extension-key");
-  insert.run(
-    "aisettings.service",
-    JSON.stringify({ useOpenAIKey: false, availableModels: ["old"] }),
-  );
+  insert.run("aisettings.service", JSON.stringify({ useOpenAIKey: false, availableModels: ["old"] }));
   insert.run(
     REACTIVE,
     JSON.stringify({
@@ -96,9 +75,7 @@ it("seeds local identity/models while preserving managed history, user settings 
     join(directory, "User", "settings.json"),
     '{\n  // keep my comment\n  "editor.fontSize": 17,\n  "http.proxy": "http://old:123",\n  "http.proxyAuthorization": "old-secret",\n}\n',
   );
-  await run(
-    prepareCursorProfile(directory, account, ["impact-model", "other-model"], noStock()),
-  );
+  await run(prepareCursorProfile(directory, account, ["impact-model", "other-model"], noStock()));
   const rows = readRows();
   expect(rows["composer.history"]).toBe("keep-history");
   expect(rows["cursorAuth/accessToken"]).toBe("local-only-jwt");
@@ -127,10 +104,7 @@ it("seeds local identity/models while preserving managed history, user settings 
   expect(state.openAIBaseUrl).toBeUndefined();
   expect(state.havePerformedSettingsServiceMigration).toBe(true);
   expect(rows["aisettings.service"]).toBeUndefined();
-  const settings = await readFile(
-    join(directory, "User", "settings.json"),
-    "utf8",
-  );
+  const settings = await readFile(join(directory, "User", "settings.json"), "utf8");
   expect(settings).toContain("// keep my comment");
   expect(settings).toContain('"editor.fontSize": 17');
   expect(settings).not.toContain("old-secret");
@@ -160,14 +134,7 @@ it("holds an exclusive launch lock through the scope and rejects a second launch
       yield* prepareCursorProfile(directory, account, ["model"], noStock());
       expect(existsSync(join(directory, ".impact-launch-lock"))).toBe(true);
       const second = yield* Effect.exit(
-        Effect.scoped(
-          prepareCursorProfile(
-            directory,
-            { ...account, token: "wrong" },
-            ["model"],
-            noStock(),
-          ),
-        ),
+        Effect.scoped(prepareCursorProfile(directory, { ...account, token: "wrong" }, ["model"], noStock())),
       );
       expect(second._tag).toBe("Failure");
       expect(readRows()["cursorAuth/accessToken"]).toBe(account.token);
@@ -178,15 +145,12 @@ it("holds an exclusive launch lock through the scope and rejects a second launch
 });
 
 it("recovers a dead CLI lock but refuses a live Electron SingletonLock", async () => {
-  await writeFile(
-    join(directory, ".impact-launch-lock"),
-    JSON.stringify({ pid: 2147483647, nonce: "dead" }),
-  );
+  await writeFile(join(directory, ".impact-launch-lock"), JSON.stringify({ pid: 2147483647, nonce: "dead" }));
   await run(prepareCursorProfile(directory, account, ["model"], noStock()));
   await symlink(`any-host-${process.pid}`, join(directory, "SingletonLock"));
-  await expect(
-    run(prepareCursorProfile(directory, account, ["model"], noStock())),
-  ).rejects.toThrow("Cursor already owns");
+  await expect(run(prepareCursorProfile(directory, account, ["model"], noStock()))).rejects.toThrow(
+    "Cursor already owns",
+  );
 });
 
 it("does not treat a stale regular SingletonLock as a live Cursor", async () => {
@@ -200,9 +164,9 @@ it("detects a running Cursor by its code.lock, which it writes instead of Chromi
   await run(prepareCursorProfile(directory, account, ["model"], noStock()));
   await writeFile(join(directory, "code.lock"), String(process.pid));
   expect(await run(cursorProfileInUse(directory))).toBe(true);
-  await expect(
-    run(prepareCursorProfile(directory, account, ["model"], noStock())),
-  ).rejects.toThrow("Cursor already owns");
+  await expect(run(prepareCursorProfile(directory, account, ["model"], noStock()))).rejects.toThrow(
+    "Cursor already owns",
+  );
 });
 
 it("refuses stock profile and storage aliases without writing them", async () => {
@@ -211,22 +175,17 @@ it("refuses stock profile and storage aliases without writing them", async () =>
     process.platform === "darwin"
       ? join(home, "Library", "Application Support", "Cursor")
       : process.platform === "win32"
-        ? join(
-            process.env.APPDATA ?? join(home, "AppData", "Roaming"),
-            "Cursor",
-          )
+        ? join(process.env.APPDATA ?? join(home, "AppData", "Roaming"), "Cursor")
         : join(process.env.XDG_CONFIG_HOME ?? join(home, ".config"), "Cursor");
-  await expect(
-    run(prepareCursorProfile(stock, account, ["model"])),
-  ).rejects.toThrow("normal Cursor profile");
+  await expect(run(prepareCursorProfile(stock, account, ["model"]))).rejects.toThrow("normal Cursor profile");
   const outside = join(directory, "outside");
   await mkdir(outside);
   const profile = join(directory, "managed");
   await mkdir(profile);
   await symlink(outside, join(profile, "User"));
-  await expect(
-    run(prepareCursorProfile(profile, account, ["model"], noStock())),
-  ).rejects.toThrow("must not link outside");
+  await expect(run(prepareCursorProfile(profile, account, ["model"], noStock()))).rejects.toThrow(
+    "must not link outside",
+  );
   expect(existsSync(join(outside, "globalStorage"))).toBe(false);
   expect(existsSync(join(profile, ".impact-launch-lock"))).toBe(false);
 });
@@ -234,9 +193,9 @@ it("refuses stock profile and storage aliases without writing them", async () =>
 it("fails on malformed settings and releases its lock", async () => {
   await mkdir(join(directory, "User"));
   await writeFile(join(directory, "User", "settings.json"), "{ invalid ");
-  await expect(
-    run(prepareCursorProfile(directory, account, ["model"], noStock())),
-  ).rejects.toThrow("settings.json is invalid");
+  await expect(run(prepareCursorProfile(directory, account, ["model"], noStock()))).rejects.toThrow(
+    "settings.json is invalid",
+  );
   expect(existsSync(join(directory, ".impact-launch-lock"))).toBe(false);
 });
 
@@ -244,26 +203,12 @@ it("resolves installed macOS bundle paths without running the app", async () => 
   const app = join(directory, "Cursor.app");
   await mkdir(join(app, "Contents", "MacOS"), { recursive: true });
   await writeFile(join(app, "Contents", "MacOS", "Cursor"), "do not execute");
-  await mkdir(
-    join(app, "Contents", "Resources", "app", "out", "vs", "workbench"),
-    { recursive: true },
-  );
+  await mkdir(join(app, "Contents", "Resources", "app", "out", "vs", "workbench"), { recursive: true });
   await writeFile(
-    join(
-      app,
-      "Contents",
-      "Resources",
-      "app",
-      "out",
-      "vs",
-      "workbench",
-      "workbench.desktop.main.js",
-    ),
+    join(app, "Contents", "Resources", "app", "out", "vs", "workbench", "workbench.desktop.main.js"),
     "fixture",
   );
-  expect(resolveCursorApp(join(app, "Contents", "MacOS", "Cursor"))).toBe(
-    realpathSync(app),
-  );
+  expect(resolveCursorApp(join(app, "Contents", "MacOS", "Cursor"))).toBe(realpathSync(app));
 });
 
 const writeRows = (path: string, rows: Record<string, string>) => {
@@ -327,8 +272,14 @@ it("copies the user's Cursor setup, keeps Impact-window edits and never touches 
   });
   writeRows(join(named, "globalStorage", "state.vscdb"), { "extensionsIdentifiers/disabled": '[{"id":"night.only"}]' });
   await mkdir(join(directory, "User"), { recursive: true });
-  await writeFile(join(directory, "User", "settings.json"), '{ "window.autoDetectColorScheme": true, "editor.wordWrap": "on" }');
-  await writeFile(join(user, "settings.json"), stockSettings.replace("{\n", '{\n  "window.autoDetectColorScheme": false,\n'));
+  await writeFile(
+    join(directory, "User", "settings.json"),
+    '{ "window.autoDetectColorScheme": true, "editor.wordWrap": "on" }',
+  );
+  await writeFile(
+    join(user, "settings.json"),
+    stockSettings.replace("{\n", '{\n  "window.autoDetectColorScheme": false,\n'),
+  );
 
   await run(prepareCursorProfile(directory, account, ["model"], stock));
 
@@ -364,15 +315,18 @@ it("copies the user's Cursor setup, keeps Impact-window edits and never touches 
   expect(rows["extensionsIdentifiers/disabled"]).toBe(disabled);
   expect(rows["cursorAuth/accessToken"]).toBe(account.token);
   expect(rows["composer.history"]).toBeUndefined();
-  expect(rowsOf(join(managed, "profiles", "night", "globalStorage", "state.vscdb"))["extensionsIdentifiers/disabled"]).toBe(
-    '[{"id":"night.only"}]',
-  );
+  expect(
+    rowsOf(join(managed, "profiles", "night", "globalStorage", "state.vscdb"))["extensionsIdentifiers/disabled"],
+  ).toBe('[{"id":"night.only"}]');
 
   // Edits in the Impact window survive; later changes in Cursor still arrive.
   const managedSettings = join(managed, "settings.json");
   await writeFile(
     managedSettings,
-    (await readFile(managedSettings, "utf8")).replace('"editor.fontSize": 14', '"editor.fontSize": 20, "editor.tabSize": 8'),
+    (await readFile(managedSettings, "utf8")).replace(
+      '"editor.fontSize": 14',
+      '"editor.fontSize": 20, "editor.tabSize": 8',
+    ),
   );
   await writeFile(join(managed, "keybindings.json"), '[{ "key": "cmd+j", "command": "impact" }]');
   await writeFile(

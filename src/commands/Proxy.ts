@@ -4,8 +4,8 @@ import { Command, Flag, Prompt } from "effect/cli";
 import { version } from "../../package.json";
 import { CURSOR_CERTIFICATE_NAMES } from "../clients/cursor/HttpsProxy.ts";
 import { CliError } from "../Errors.ts";
-import { serveProxy } from "../proxy/Daemon.ts";
 import { proxyStatus, startProxy, stopProxy, type ProxyStatus } from "../proxy/Control.ts";
+import { serveProxy } from "../proxy/Daemon.ts";
 import { completeProxySetup, createProxySetup, readProxySetup, requireSetup, type ProxySetup } from "../proxy/State.ts";
 import { Output } from "../ui/Output.ts";
 
@@ -21,7 +21,10 @@ const uptime = (since: string) => {
 const setupRows = (setup: ProxySetup): ReadonlyArray<readonly [string, string]> => [
   ["Directory", setup.paths.directory],
   ["Cursor proxy", `127.0.0.1:${setup.config.port}`],
-  ["Codex endpoint", setup.codex ? `https://127.0.0.1:${setup.codex.port}/… (secret path in config.json)` : "Not set up"],
+  [
+    "Codex endpoint",
+    setup.codex ? `https://127.0.0.1:${setup.codex.port}/… (secret path in config.json)` : "Not set up",
+  ],
   ["Antigravity endpoint", setup.codex ? `https://127.0.0.1:${setup.codex.port} (shared loopback TLS)` : "Not set up"],
   ["Settings", `${setup.paths.config} (owner only: ports, proxy login, Codex path, client session key)`],
   ["Cursor CA", setup.paths.ca],
@@ -36,13 +39,15 @@ const setupRows = (setup: ProxySetup): ReadonlyArray<readonly [string, string]> 
         ["Codex certificate", `${setup.paths.codexCertificate} · key ${setup.paths.codexKey} · 127.0.0.1`],
       ] as const)
     : []),
-  ...(setup.antigravityIde ? [
-    ["Antigravity IDE proxy", `127.0.0.1:${setup.config.port} (shared HTTP CONNECT)`],
-    ["Antigravity IDE CA", setup.paths.antigravityCa],
-    ["Antigravity IDE CA SHA-256", setup.antigravityIde.ca.fingerprint256],
-    ["Antigravity IDE certificate", `${setup.paths.antigravityCertificate} · key ${setup.paths.antigravityKey}`],
-    ["Antigravity IDE SPKI pin", `sha256/${setup.antigravityIde.tls.spki}`],
-  ] as const : []),
+  ...(setup.antigravityIde
+    ? ([
+        ["Antigravity IDE proxy", `127.0.0.1:${setup.config.port} (shared HTTP CONNECT)`],
+        ["Antigravity IDE CA", setup.paths.antigravityCa],
+        ["Antigravity IDE CA SHA-256", setup.antigravityIde.ca.fingerprint256],
+        ["Antigravity IDE certificate", `${setup.paths.antigravityCertificate} · key ${setup.paths.antigravityKey}`],
+        ["Antigravity IDE SPKI pin", `sha256/${setup.antigravityIde.tls.spki}`],
+      ] as const)
+    : []),
   ["CA private keys", "Not stored; nothing else can be signed with these CAs"],
   ["Valid until", date(setup.certificate.validTo)],
   ["Log", setup.paths.log],
@@ -51,9 +56,15 @@ const setupRows = (setup: ProxySetup): ReadonlyArray<readonly [string, string]> 
 const statusRows = (setup: ProxySetup, status: ProxyStatus): ReadonlyArray<readonly [string, string]> => [
   ["State", `Running · PID ${status.pid} · ${uptime(status.startedAt)}`],
   ["Cursor proxy", `127.0.0.1:${status.port}`],
-  ["Codex endpoint", status.codexPort ? `127.0.0.1:${status.codexPort}` : setup.codex ? "Restart to serve Codex" : "Not set up"],
+  [
+    "Codex endpoint",
+    status.codexPort ? `127.0.0.1:${status.codexPort}` : setup.codex ? "Restart to serve Codex" : "Not set up",
+  ],
   ["Antigravity", status.antigravity ? "Ready · impact antigravity" : "Restart to add Antigravity"],
-  ["Antigravity IDE", status.antigravityIde ? "Ready · impact antigravity" : "Run impact proxy setup, then impact proxy restart"],
+  [
+    "Antigravity IDE",
+    status.antigravityIde ? "Ready · impact antigravity" : "Run impact proxy setup, then impact proxy restart",
+  ],
   ["Account", status.account?.email ?? (status.login ? "Not loaded yet" : "Not signed in · impact login")],
   ...(status.baseUrl ? [["Endpoint", status.baseUrl] as const] : []),
   ...(status.models !== undefined ? [["Cursor models", String(status.models)] as const] : []),
@@ -129,18 +140,25 @@ const setup = Command.make(
     const requested = Option.getOrUndefined(port);
     if (requested !== undefined && (!Number.isInteger(requested) || requested < 1 || requested > 65_535))
       return yield* new CliError({ message: "Use a proxy port between 1 and 65535." });
-    const existing = yield* readProxySetup.pipe(Effect.catchTag("CliError", (error) => (force ? Effect.void : Effect.fail(error))));
+    const existing = yield* readProxySetup.pipe(
+      Effect.catchTag("CliError", (error) => (force ? Effect.void : Effect.fail(error))),
+    );
     if (existing && !force) {
       const setup = yield* completed(existing);
-      if (setup === existing) yield* output.notice("primary", "Already set up. Use --force to create new certificates, ports and login.");
-      else if (yield* proxyStatus(setup)) yield* output.notice("warning", "Run impact proxy restart to load the added client support.");
+      if (setup === existing)
+        yield* output.notice("primary", "Already set up. Use --force to create new certificates, ports and login.");
+      else if (yield* proxyStatus(setup))
+        yield* output.notice("warning", "Run impact proxy restart to load the added client support.");
       yield* output.rows(setupRows(setup));
       return yield* offerStart(setup);
     }
     if (existing && (yield* proxyStatus(existing)))
       return yield* new CliError({ message: "Stop the proxy before replacing its setup: impact proxy stop." });
     const created = yield* createProxySetup(requested);
-    yield* output.notice("success", existing ? "Replaced the proxy setup. Reopen Impact desktop clients." : "Created the proxy setup.");
+    yield* output.notice(
+      "success",
+      existing ? "Replaced the proxy setup. Reopen Impact desktop clients." : "Created the proxy setup.",
+    );
     yield* output.rows(setupRows(created));
     yield* output.line(
       "Clients opened by impact cursor, impact codex and impact antigravity trust these CAs: Cursor through NODE_EXTRA_CA_CERTS and the SPKI pin, Codex through CODEX_CA_CERTIFICATE, Antigravity through its gateway CA and the SPKI pin. System trust is unchanged.",
@@ -164,7 +182,10 @@ const start = Command.make(
     yield* output.rows(statusRows(setup, status));
     yield* versionNotice(status);
   }),
-).pipe(Command.withDescription("Start the proxy in the background"), Command.withShortDescription("Start in the background"));
+).pipe(
+  Command.withDescription("Start the proxy in the background"),
+  Command.withShortDescription("Start in the background"),
+);
 
 const stop = Command.make(
   "stop",

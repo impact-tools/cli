@@ -4,11 +4,16 @@ import { certificateValidity, issueCertificatePair } from "../../tls/Issue.ts";
 
 /** Only these services terminate TLS. Package downloads and other sites remain end-to-end TLS. */
 export const IDE_CLOUD_HOSTS = new Set([
-  "cloudcode-pa.googleapis.com", "daily-cloudcode-pa.googleapis.com",
+  "cloudcode-pa.googleapis.com",
+  "daily-cloudcode-pa.googleapis.com",
   "preprod-daily-cloudcode-pa.sandbox.googleapis.com",
 ]);
 export const IDE_PROXY_HOSTS: ReadonlySet<string> = new Set([
-  ...IDE_CLOUD_HOSTS, "oauth2.googleapis.com", "www.googleapis.com", "antigravity-unleash.goog", "play.googleapis.com",
+  ...IDE_CLOUD_HOSTS,
+  "oauth2.googleapis.com",
+  "www.googleapis.com",
+  "antigravity-unleash.goog",
+  "play.googleapis.com",
 ]);
 
 export async function ideCertificate(days: number) {

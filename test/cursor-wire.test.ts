@@ -1,12 +1,8 @@
 import { existsSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import {
-  CursorWire,
-  decodeFrames,
-  endFrame,
-  frame,
-} from "../src/clients/cursor/Wire.ts";
+
+import { CursorWire, decodeFrames, endFrame, frame } from "../src/clients/cursor/Wire.ts";
 
 const fixture = `
 E=A.makeEnum("test.Kind",[{no:0,name:"UNKNOWN"},{no:1,name:"READY"}]),
@@ -17,31 +13,19 @@ service={typeName:"agent.v1.AgentService",methods:{run:{name:"Run",I:C,O:S,kind:
 
 describe("Cursor installed descriptor codecs", () => {
   it("resolves forward message references, enums, camelCase, oneofs and JSON without executing bundle", () => {
-    const wire = CursorWire.fromBundle(
-      `throw new Error("must not execute");${fixture}`,
-    );
+    const wire = CursorWire.fromBundle(`throw new Error("must not execute");${fixture}`);
     const input = {
       message: {
         case: "reply",
         value: { state: 1, chunks: [new Uint8Array([1, 2])] },
       },
     };
-    const result = wire.decode(
-      "agent.v1.AgentClientMessage",
-      wire.encode("agent.v1.AgentClientMessage", input),
-    );
+    const result = wire.decode("agent.v1.AgentClientMessage", wire.encode("agent.v1.AgentClientMessage", input));
     expect(result.message.case).toBe("reply");
     expect(result.message.value.state).toBe(1);
     expect(Array.from(result.message.value.chunks[0])).toEqual([1, 2]);
-    const bytes = wire.encode(
-      "aiserver.v1.AvailableModelsResponse",
-      { modelNames: ["impact"] },
-      true,
-    );
-    expect(
-      wire.decode("aiserver.v1.AvailableModelsResponse", bytes, true)
-        .modelNames,
-    ).toEqual(["impact"]);
+    const bytes = wire.encode("aiserver.v1.AvailableModelsResponse", { modelNames: ["impact"] }, true);
+    expect(wire.decode("aiserver.v1.AvailableModelsResponse", bytes, true).modelNames).toEqual(["impact"]);
     expect(wire.method("/agent.v1.AgentService/Run")).toEqual({
       input: "agent.v1.AgentClientMessage",
       output: "agent.v1.AgentServerMessage",
@@ -50,18 +34,14 @@ describe("Cursor installed descriptor codecs", () => {
     expect(wire.method("/unknown")).toBeUndefined();
   });
   it("rejects executable descriptor expressions and absent required schemas", () => {
-    expect(() =>
-      CursorWire.fromBundle(fixture.replace("T:S", "T:evil()")),
-    ).toThrow();
-    expect(() => CursorWire.fromBundle("")).toThrow(
-      "Cursor descriptor missing",
-    );
+    expect(() => CursorWire.fromBundle(fixture.replace("T:S", "T:evil()"))).toThrow();
+    expect(() => CursorWire.fromBundle("")).toThrow("Cursor descriptor missing");
   });
   it("parses exponent-notation field numbers and skips unsupported declarations", () => {
     // October 2026 Cursor bundles emit large field numbers as 1e3 and can
     // contain descriptor shapes the literal parser does not cover yet.
     const wire = CursorWire.fromBundle(
-      fixture.replace("{no:2,name:\"reply\"", "{no:1e3,name:\"reply\"") +
+      fixture.replace('{no:2,name:"reply"', '{no:1e3,name:"reply"') +
         `,X=A.makeMessageType("agent.v1.UnsupportedShape",()=>unsupported());`,
     );
     const result = wire.decode(
@@ -77,14 +57,10 @@ describe("Cursor installed descriptor codecs", () => {
     expect(result.message.value.state).toBe(1);
     expect(Array.from(result.message.value.chunks[0])).toEqual([3]);
     expect(wire.type("agent.v1.AgentClientMessage")).toBeTruthy();
-    expect(() => wire.type("agent.v1.UnsupportedShape")).toThrow(
-      "Cursor descriptor missing",
-    );
+    expect(() => wire.type("agent.v1.UnsupportedShape")).toThrow("Cursor descriptor missing");
   });
   it("resolves type aliases followed by braces from minified bundles", () => {
-    const wire = CursorWire.fromBundle(
-      `${fixture}T={no:1,name:"state",kind:"enum",T:A.getEnumType(E)};U=T;`,
-    );
+    const wire = CursorWire.fromBundle(`${fixture}T={no:1,name:"state",kind:"enum",T:A.getEnumType(E)};U=T;`);
     expect(wire.type("agent.v1.AgentServerMessage")).toBeTruthy();
   });
   it.skipIf(!existsSync("/Applications/Cursor.app"))(
@@ -100,18 +76,13 @@ describe("Cursor installed descriptor codecs", () => {
           },
         },
       };
-      const result = wire.decode(
-        "agent.v1.AgentClientMessage",
-        wire.encode("agent.v1.AgentClientMessage", client),
-      );
+      const result = wire.decode("agent.v1.AgentClientMessage", wire.encode("agent.v1.AgentClientMessage", client));
       expect(result.message.case).toBe("runRequest");
       expect(result.message.value.conversationId).toBe("test-conversation");
       const server = { ttftBreakdown: { serverFirstTokenMs: 42 } };
       expect(
-        wire.decode(
-          "agent.v1.AgentServerMessage",
-          wire.encode("agent.v1.AgentServerMessage", server),
-        ).ttftBreakdown.serverFirstTokenMs,
+        wire.decode("agent.v1.AgentServerMessage", wire.encode("agent.v1.AgentServerMessage", server)).ttftBreakdown
+          .serverFirstTokenMs,
       ).toBe(42);
       expect(
         wire.decode(
@@ -125,23 +96,26 @@ describe("Cursor installed descriptor codecs", () => {
         "aiserver.v1.AvailableModelsResponse",
         wire.encode("aiserver.v1.AvailableModelsResponse", {
           modelNames: ["impact", "second"],
-          models: [{ name: "impact", namedModelSectionIndex: 1 }, { name: "second", namedModelSectionIndex: 1 }],
+          models: [
+            { name: "impact", namedModelSectionIndex: 1 },
+            { name: "second", namedModelSectionIndex: 1 },
+          ],
         }),
       );
-      expect(catalog.models.map((model: { namedModelSectionIndex?: number }) => model.namedModelSectionIndex)).toEqual([1, 1]);
+      expect(catalog.models.map((model: { namedModelSectionIndex?: number }) => model.namedModelSectionIndex)).toEqual([
+        1, 1,
+      ]);
       expect(wire.method("/agent.v1.AgentService/Run")?.kind).toBe("bidi");
     },
   );
 });
 
 async function* chunks(bytes: Buffer, size = 1) {
-  for (let offset = 0; offset < bytes.length; offset += size)
-    yield bytes.subarray(offset, offset + size);
+  for (let offset = 0; offset < bytes.length; offset += size) yield bytes.subarray(offset, offset + size);
 }
 async function collect(bytes: Buffer, size = 1, limit?: number) {
   const result = [];
-  for await (const item of decodeFrames(chunks(bytes, size), limit))
-    result.push(item);
+  for await (const item of decodeFrames(chunks(bytes, size), limit)) result.push(item);
   return result;
 }
 it("decodes split, empty, multiple, compressed and terminal Connect frames", async () => {
@@ -159,11 +133,7 @@ it("decodes split, empty, multiple, compressed and terminal Connect frames", asy
 });
 it("rejects truncated, oversized, unsupported and inflated oversized frames", async () => {
   await expect(collect(Buffer.from([0, 0]))).rejects.toThrow("Truncated");
-  await expect(collect(frame(Buffer.from("too large")), 1, 2)).rejects.toThrow(
-    "too large",
-  );
+  await expect(collect(frame(Buffer.from("too large")), 1, 2)).rejects.toThrow("too large");
   await expect(collect(Buffer.from([4, 0, 0, 0, 0]))).rejects.toThrow("flags");
-  await expect(
-    collect(frame(gzipSync(Buffer.alloc(1000)), 1), 100, 50),
-  ).rejects.toThrow();
+  await expect(collect(frame(gzipSync(Buffer.alloc(1000)), 1), 100, 50)).rejects.toThrow();
 });

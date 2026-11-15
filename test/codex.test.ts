@@ -3,13 +3,13 @@ import { assert, describe, expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { execFile as execFileCallback } from "node:child_process";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { promisify } from "node:util";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { promisify } from "node:util";
 import { parse } from "smol-toml";
 
-import { configureCodex } from "../src/clients/codex/Config.ts";
 import { impactCodexAuth } from "../src/clients/codex/Auth.ts";
+import { configureCodex } from "../src/clients/codex/Config.ts";
 import { route } from "../src/clients/codex/Proxy.ts";
 import { isolatedEnvironment } from "./support/Environment.ts";
 import { usage as fixtureUsage } from "./support/Impact.ts";
@@ -37,21 +37,29 @@ describe("impactCodexAuth session persistence", () => {
         try {
           db.exec("CREATE TABLE threads (id TEXT PRIMARY KEY, rollout_path TEXT)");
           db.prepare("INSERT INTO threads VALUES (?, ?)").run("thread", rollout);
-        } finally { db.close(); }
+        } finally {
+          db.close();
+        }
       });
       for (let launch = 0; launch < 2; launch++) {
-        yield* Effect.scoped(Effect.gen(function* () {
-          const account = yield* impactCodexAuth(usage);
-          yield* configureCodex("gpt-6.1-sol", { models: [] }, "https://127.0.0.1:1", account.directory);
-          yield* Effect.promise(async () => {
-            const db = new DatabaseSync(join(sqliteHome, "state_5.sqlite"), { readOnly: true });
-            try {
-              const row = db.prepare("SELECT rollout_path FROM threads WHERE id = 'thread'").get() as { rollout_path: string };
-              expect(row.rollout_path).toBe(rollout);
-              expect(await readFile(row.rollout_path, "utf8")).toBe(content);
-            } finally { db.close(); }
-          });
-        }));
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            const account = yield* impactCodexAuth(usage);
+            yield* configureCodex("gpt-6.1-sol", { models: [] }, "https://127.0.0.1:1", account.directory);
+            yield* Effect.promise(async () => {
+              const db = new DatabaseSync(join(sqliteHome, "state_5.sqlite"), { readOnly: true });
+              try {
+                const row = db.prepare("SELECT rollout_path FROM threads WHERE id = 'thread'").get() as {
+                  rollout_path: string;
+                };
+                expect(row.rollout_path).toBe(rollout);
+                expect(await readFile(row.rollout_path, "utf8")).toBe(content);
+              } finally {
+                db.close();
+              }
+            });
+          }),
+        );
         yield* Effect.promise(async () => {
           expect(await readFile(rollout, "utf8")).toBe(content);
           expect((await readdir(oldHome)).sort()).toEqual(["archived_sessions", "sessions", "shell_snapshots"]);
@@ -64,41 +72,52 @@ describe("impactCodexAuth session persistence", () => {
     Effect.gen(function* () {
       const sqlitePath = join(environment.directory, "state_5.sqlite");
       const content = '{"type":"session_meta","payload":{"id":"thread"}}\n';
-      const first = yield* Effect.scoped(Effect.gen(function* () {
-        const account = yield* impactCodexAuth(usage);
-        yield* configureCodex("gpt-6.1-sol", { models: [] }, "https://127.0.0.1:1", account.directory);
-        yield* Effect.promise(async () => {
-          const directory = join(account.directory, "sessions", "2026", "10", "09");
-          await mkdir(directory, { recursive: true });
-          const rollout = join(directory, "rollout-thread.jsonl");
-          await writeFile(rollout, content);
-          const db = new DatabaseSync(sqlitePath);
+      const first = yield* Effect.scoped(
+        Effect.gen(function* () {
+          const account = yield* impactCodexAuth(usage);
+          yield* configureCodex("gpt-6.1-sol", { models: [] }, "https://127.0.0.1:1", account.directory);
+          yield* Effect.promise(async () => {
+            const directory = join(account.directory, "sessions", "2026", "10", "09");
+            await mkdir(directory, { recursive: true });
+            const rollout = join(directory, "rollout-thread.jsonl");
+            await writeFile(rollout, content);
+            const db = new DatabaseSync(sqlitePath);
+            try {
+              db.exec("CREATE TABLE threads (id TEXT PRIMARY KEY, rollout_path TEXT)");
+              db.prepare("INSERT INTO threads VALUES (?, ?)").run("thread", rollout);
+            } finally {
+              db.close();
+            }
+            // Also keep archived paths and snapshots referenced by rollouts alive.
+            await writeFile(join(account.directory, "archived_sessions", "archived.jsonl"), content);
+            await writeFile(join(account.directory, "shell_snapshots", "thread.sh"), "export TEST=1\n");
+          });
+          return account;
+        }),
+      );
+      const checkResume = () =>
+        Effect.promise(async () => {
+          const db = new DatabaseSync(sqlitePath, { readOnly: true });
           try {
-            db.exec("CREATE TABLE threads (id TEXT PRIMARY KEY, rollout_path TEXT)");
-            db.prepare("INSERT INTO threads VALUES (?, ?)").run("thread", rollout);
-          } finally { db.close(); }
-          // Also keep archived paths and snapshots referenced by rollouts alive.
-          await writeFile(join(account.directory, "archived_sessions", "archived.jsonl"), content);
-          await writeFile(join(account.directory, "shell_snapshots", "thread.sh"), "export TEST=1\n");
+            const row = db.prepare("SELECT rollout_path FROM threads WHERE id = ?").get("thread") as {
+              rollout_path: string;
+            };
+            expect(await readFile(row.rollout_path, "utf8")).toBe(content);
+          } finally {
+            db.close();
+          }
+          expect(await readFile(join(first.directory, "archived_sessions", "archived.jsonl"), "utf8")).toBe(content);
+          expect(await readFile(join(first.directory, "shell_snapshots", "thread.sh"), "utf8")).toBe("export TEST=1\n");
+          expect((await readdir(first.directory)).sort()).toEqual(["archived_sessions", "sessions", "shell_snapshots"]);
         });
-        return account;
-      }));
-      const checkResume = () => Effect.promise(async () => {
-        const db = new DatabaseSync(sqlitePath, { readOnly: true });
-        try {
-          const row = db.prepare("SELECT rollout_path FROM threads WHERE id = ?").get("thread") as { rollout_path: string };
-          expect(await readFile(row.rollout_path, "utf8")).toBe(content);
-        } finally { db.close(); }
-        expect(await readFile(join(first.directory, "archived_sessions", "archived.jsonl"), "utf8")).toBe(content);
-        expect(await readFile(join(first.directory, "shell_snapshots", "thread.sh"), "utf8")).toBe("export TEST=1\n");
-        expect((await readdir(first.directory)).sort()).toEqual(["archived_sessions", "sessions", "shell_snapshots"]);
-      });
       yield* checkResume();
-      yield* Effect.scoped(Effect.gen(function* () {
-        const second = yield* impactCodexAuth(usage);
-        expect(second.directory).not.toBe(first.directory);
-        yield* checkResume();
-      }));
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const second = yield* impactCodexAuth(usage);
+          expect(second.directory).not.toBe(first.directory);
+          yield* checkResume();
+        }),
+      );
       yield* checkResume();
     }).pipe(Effect.provide(NodeServices.layer)),
   );
@@ -107,11 +126,13 @@ describe("impactCodexAuth session persistence", () => {
     Effect.gen(function* () {
       const outer = yield* impactCodexAuth(usage);
       const otherUsage = { ...usage, account: { id: "other", email: "other@example.com" } };
-      const failed = yield* Effect.scoped(Effect.gen(function* () {
-        const inner = yield* impactCodexAuth(otherUsage);
-        expect(inner.directory).not.toBe(outer.directory);
-        return yield* Effect.fail(inner.directory);
-      })).pipe(Effect.flip);
+      const failed = yield* Effect.scoped(
+        Effect.gen(function* () {
+          const inner = yield* impactCodexAuth(otherUsage);
+          expect(inner.directory).not.toBe(outer.directory);
+          return yield* Effect.fail(inner.directory);
+        }),
+      ).pipe(Effect.flip);
       if (typeof failed !== "string") return yield* failed;
       yield* Effect.promise(async () => {
         expect((await readdir(failed)).sort()).toEqual(["archived_sessions", "sessions", "shell_snapshots"]);
@@ -155,13 +176,15 @@ describe("configureCodex", () => {
         await rm(`${sqlitePath}-wal`, { force: true });
         await rm(`${sqlitePath}-shm`, { force: true });
       });
-      yield* Effect.promise(() => execFile("bun", [
-        "--no-env-file",
-        "-e",
-        'import { Effect } from "effect"; import { NodeServices } from "@effect/platform-node"; import { restoreCodexSessionAliases } from "./src/clients/codex/Sessions.ts"; const source = process.argv[1]; const sqliteHome = process.argv[2]; await Effect.runPromise(restoreCodexSessionAliases(source, sqliteHome).pipe(Effect.provide(NodeServices.layer)));',
-        environment.directory,
-        environment.directory,
-      ]));
+      yield* Effect.promise(() =>
+        execFile("bun", [
+          "--no-env-file",
+          "-e",
+          'import { Effect } from "effect"; import { NodeServices } from "@effect/platform-node"; import { restoreCodexSessionAliases } from "./src/clients/codex/Sessions.ts"; const source = process.argv[1]; const sqliteHome = process.argv[2]; await Effect.runPromise(restoreCodexSessionAliases(source, sqliteHome).pipe(Effect.provide(NodeServices.layer)));',
+          environment.directory,
+          environment.directory,
+        ]),
+      );
       yield* Effect.promise(async () => {
         expect(await readFile(rollout, "utf8")).toBe("fixture\n");
         expect((await readdir(join(environment.directory, ".impact-wal123"))).sort()).toEqual([
@@ -177,7 +200,9 @@ describe("configureCodex", () => {
     Effect.gen(function* () {
       yield* Effect.promise(() => mkdir(join(environment.directory, "state_1.sqlite")));
       const profile = yield* configureCodex("gpt-6.1-sol", { models: [] }, "https://127.0.0.1:1/nonce");
-      const written = parse(yield* Effect.promise(() => readFile(join(environment.directory, `${profile.name}.config.toml`), "utf8")));
+      const written = parse(
+        yield* Effect.promise(() => readFile(join(environment.directory, `${profile.name}.config.toml`), "utf8")),
+      );
       expect(written.model).toBe("gpt-6.1-sol");
       expect(written.sqlite_home).toBe(environment.directory);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),

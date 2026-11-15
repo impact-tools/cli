@@ -23,18 +23,16 @@ export async function issueCertificatePair(
   leafProfile: CertificateProfile,
 ) {
   const common = { ...validity, keyType: "ec" as const, algorithm: "sha256" };
-  const ca = await selfsigned.generate(
-    [{ name: "commonName", value: caProfile.commonName }],
-    { ...common, ...caProfile.options, extensions: caProfile.extensions },
-  );
-  const leaf = await selfsigned.generate(
-    [{ name: "commonName", value: leafProfile.commonName }],
-    {
-      ...common,
-      ...leafProfile.options,
-      ca: { key: ca.private, cert: ca.cert },
-      extensions: leafProfile.extensions,
-    },
-  );
+  const ca = await selfsigned.generate([{ name: "commonName", value: caProfile.commonName }], {
+    ...common,
+    ...caProfile.options,
+    extensions: caProfile.extensions,
+  });
+  const leaf = await selfsigned.generate([{ name: "commonName", value: leafProfile.commonName }], {
+    ...common,
+    ...leafProfile.options,
+    ca: { key: ca.private, cert: ca.cert },
+    extensions: leafProfile.extensions,
+  });
   return { ca, leaf };
 }

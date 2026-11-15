@@ -23,7 +23,9 @@ export const CURSOR_AGENT_PROMPT = [
 
 const MAX_DESCRIPTION = 1000;
 const oneLine = (value: unknown) => {
-  const text = String(value ?? "").replace(/\s+/g, " ").trim();
+  const text = String(value ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
   return text.length > MAX_DESCRIPTION ? `${text.slice(0, MAX_DESCRIPTION - 1)}…` : text;
 };
 const labelOf = (path: string) => {
@@ -34,11 +36,7 @@ const labelOf = (path: string) => {
 const ruleText = (rule: Native) => `Rule ${rule.fullPath || "(unnamed)"}:\n${rule.content ?? ""}`;
 
 /** Mirrors Cursor's rule semantics: only always-applied rules are inlined. */
-export function cursorInstructions(
-  context: Native,
-  base: string,
-  text: (value: Native) => string,
-): string {
+export function cursorInstructions(context: Native, base: string, text: (value: Native) => string): string {
   const applied: string[] = [];
   const catalog: string[] = [];
   const listed = new Set<string>();
@@ -53,7 +51,9 @@ export function cursorInstructions(
     } else if (type?.case === "fileGlobbed") {
       if (!path || listed.has(path)) continue;
       listed.add(path);
-      catalog.push(`- Rule ${labelOf(path)} for files matching ${oneLine(type.value?.globs) || "unspecified patterns"} (${path})`);
+      catalog.push(
+        `- Rule ${labelOf(path)} for files matching ${oneLine(type.value?.globs) || "unspecified patterns"} (${path})`,
+      );
     }
     // Manually attached rules apply only when the user selects them.
   }
@@ -81,11 +81,16 @@ export function cursorInstructions(
 export function selectedInstructions(selected: Native | undefined): string[] {
   if (!selected) return [];
   return [
-    ...(selected.cursorRules ?? []).map((entry: Native) => entry.rule).filter(Boolean)
+    ...(selected.cursorRules ?? [])
+      .map((entry: Native) => entry.rule)
+      .filter(Boolean)
       .map((rule: Native) => `Attached ${ruleText(rule)}`),
-    ...(selected.selectedSkills ?? []).map((skill: Native) =>
-      `Invoked skill ${skill.fullPath || "(unnamed)"}:\n${skill.content ?? ""}`),
-    ...(selected.cursorCommands ?? []).map((command: Native) =>
-      `Invoked command ${command.displayName || command.name || command.fullPath || "(unnamed)"}:\n${command.content ?? ""}`),
+    ...(selected.selectedSkills ?? []).map(
+      (skill: Native) => `Invoked skill ${skill.fullPath || "(unnamed)"}:\n${skill.content ?? ""}`,
+    ),
+    ...(selected.cursorCommands ?? []).map(
+      (command: Native) =>
+        `Invoked command ${command.displayName || command.name || command.fullPath || "(unnamed)"}:\n${command.content ?? ""}`,
+    ),
   ];
 }

@@ -9,166 +9,145 @@
 
 ## [0.8.0](https://github.com/impact-tools/cli/compare/v0.7.0...v0.8.0) (2026-11-08)
 
-
 ### Features
 
-* **mcp:** Search and Creative Studio servers in `impact mcp`; effect 4.1.2 ([0cdfcec](https://github.com/impact-tools/cli/commit/0cdfcec496e3aed387795a5b8ff3e89ec0a6c7b3))
+- **mcp:** Search and Creative Studio servers in `impact mcp`; effect 4.1.2 ([0cdfcec](https://github.com/impact-tools/cli/commit/0cdfcec496e3aed387795a5b8ff3e89ec0a6c7b3))
 
 ## [0.7.0](https://github.com/impact-tools/cli/compare/v0.6.0...v0.7.0) (2026-11-07)
 
-
 ### Features
 
-* **claude:** send Claude Code's request hints; take preset ids ([f96f910](https://github.com/impact-tools/cli/commit/f96f910fbfd6d0a3499526f80acc2ee44e8d6a20))
-* **logs:** know the image, video, embedding and Gemini endpoints ([a7666ab](https://github.com/impact-tools/cli/commit/a7666ab96f2149cbabc588666f7f1cb63ef83875))
-* **mcp:** X Search and Deep Research in `impact mcp` ([7b593ac](https://github.com/impact-tools/cli/commit/7b593ac0f422c433cce9c2202e714f4d809052be))
-* **proxy:** forward the image, video, embedding and Gemini APIs ([5153a85](https://github.com/impact-tools/cli/commit/5153a85a7b98687328904cd2f31dac84870e0dbc))
+- **claude:** send Claude Code's request hints; take preset ids ([f96f910](https://github.com/impact-tools/cli/commit/f96f910fbfd6d0a3499526f80acc2ee44e8d6a20))
+- **logs:** know the image, video, embedding and Gemini endpoints ([a7666ab](https://github.com/impact-tools/cli/commit/a7666ab96f2149cbabc588666f7f1cb63ef83875))
+- **mcp:** X Search and Deep Research in `impact mcp` ([7b593ac](https://github.com/impact-tools/cli/commit/7b593ac0f422c433cce9c2202e714f4d809052be))
+- **proxy:** forward the image, video, embedding and Gemini APIs ([5153a85](https://github.com/impact-tools/cli/commit/5153a85a7b98687328904cd2f31dac84870e0dbc))
 
 ## [0.6.0](https://github.com/impact-tools/cli/compare/v0.5.0...v0.6.0) (2026-11-03)
 
-
 ### Features
 
-* **status:** show the plan credits left in impact status and the status line ([bc786ae](https://github.com/impact-tools/cli/commit/bc786ae18776233dff3bb9dc6b127663288a0f07))
+- **status:** show the plan credits left in impact status and the status line ([bc786ae](https://github.com/impact-tools/cli/commit/bc786ae18776233dff3bb9dc6b127663288a0f07))
 
 ## [0.5.0](https://github.com/impact-tools/cli/compare/v0.4.0...v0.5.0) (2026-10-30)
 
-
 ### Features
 
-* **cursor:** write commit messages on a cheap model ([8483efc](https://github.com/impact-tools/cli/commit/8483efc93bb6181b526f02fb98da8dd084ce98d7))
+- **cursor:** write commit messages on a cheap model ([8483efc](https://github.com/impact-tools/cli/commit/8483efc93bb6181b526f02fb98da8dd084ce98d7))
 
 ## [0.4.0](https://github.com/impact-tools/cli/compare/v0.3.2...v0.4.0) (2026-10-29)
 
-
 ### Features
 
-* **mcp:** integrate MCP server management into CLI commands and client configurations ([fa1d6f9](https://github.com/impact-tools/cli/commit/fa1d6f91f0784123121e7b71662405b7033ca1e5))
+- **mcp:** integrate MCP server management into CLI commands and client configurations ([fa1d6f9](https://github.com/impact-tools/cli/commit/fa1d6f91f0784123121e7b71662405b7033ca1e5))
 
 ## [0.3.2](https://github.com/impact-tools/cli/compare/v0.3.1...v0.3.2) (2026-10-27)
 
-
 ### Bug Fixes
 
-* **cursor:** parse October 2026 bundle descriptors ([9e1c081](https://github.com/impact-tools/cli/commit/9e1c08138bd9cddc0ff7668c7a37cae1b6885c44))
-* **cursor:** parse October 2026 bundle descriptors ([e3a6151](https://github.com/impact-tools/cli/commit/e3a6151bdef536e62d3addccbe4a7b32fd4b3aa9))
+- **cursor:** parse October 2026 bundle descriptors ([9e1c081](https://github.com/impact-tools/cli/commit/9e1c08138bd9cddc0ff7668c7a37cae1b6885c44))
+- **cursor:** parse October 2026 bundle descriptors ([e3a6151](https://github.com/impact-tools/cli/commit/e3a6151bdef536e62d3addccbe4a7b32fd4b3aa9))
 
 ## [0.3.1](https://github.com/impact-tools/cli/compare/v0.3.0...v0.3.1) (2026-10-23)
 
-
 ### Bug Fixes
 
-* **claude:** size the context for models picked after launch ([bcbda9d](https://github.com/impact-tools/cli/commit/bcbda9da99d82335bf1a88f26b921a7eb3b52040))
+- **claude:** size the context for models picked after launch ([bcbda9d](https://github.com/impact-tools/cli/commit/bcbda9da99d82335bf1a88f26b921a7eb3b52040))
 
 ## [0.3.0](https://github.com/impact-tools/cli/compare/v0.2.4...v0.3.0) (2026-10-20)
 
-
 ### Features
 
-* replace Catalog with ModelVocabulary for model definitions; update README and related files to reflect changes in model handling and aliases ([a109413](https://github.com/impact-tools/cli/commit/a109413008555476875ae3eaf05ab7686f23d7c8))
+- replace Catalog with ModelVocabulary for model definitions; update README and related files to reflect changes in model handling and aliases ([a109413](https://github.com/impact-tools/cli/commit/a109413008555476875ae3eaf05ab7686f23d7c8))
 
 ## [0.2.4](https://github.com/impact-tools/cli/compare/v0.2.3...v0.2.4) (2026-10-20)
 
-
 ### Bug Fixes
 
-* **cli:** enhance 'doctor' command to display config folder and improve connection error handling; update README and schemas with new model details ([ecd097a](https://github.com/impact-tools/cli/commit/ecd097a517bbe9cbf348359d37e9e759ee4382c6))
+- **cli:** enhance 'doctor' command to display config folder and improve connection error handling; update README and schemas with new model details ([ecd097a](https://github.com/impact-tools/cli/commit/ecd097a517bbe9cbf348359d37e9e759ee4382c6))
 
 ## [0.2.3](https://github.com/impact-tools/cli/compare/v0.2.2...v0.2.3) (2026-10-18)
 
-
 ### Bug Fixes
 
-* **cli:** move logins saved on api.impactllm.com to api.impact-relay.com ([41d2cf3](https://github.com/impact-tools/cli/commit/41d2cf323da67986d73f45c41504e30fcda6a893))
+- **cli:** move logins saved on api.impactllm.com to api.impact-relay.com ([41d2cf3](https://github.com/impact-tools/cli/commit/41d2cf323da67986d73f45c41504e30fcda6a893))
 
 ## [0.2.2](https://github.com/impact-tools/cli/compare/v0.2.1...v0.2.2) (2026-10-18)
 
-
 ### Bug Fixes
 
-* **release:** publish npm with GitHub releases ([9ab306c](https://github.com/impact-tools/cli/commit/9ab306c893d0cfbe500e990010b1267f6ffef820))
+- **release:** publish npm with GitHub releases ([9ab306c](https://github.com/impact-tools/cli/commit/9ab306c893d0cfbe500e990010b1267f6ffef820))
 
 ## [0.2.1](https://github.com/impact-tools/cli/compare/v0.2.1...v0.2.1) (2026-10-17)
 
-
 ### Features
 
-* **cli:** add Cursor proxy and update checks ([66ead6d](https://github.com/impact-tools/cli/commit/66ead6d8643ac2baffb83048a565f4ea9511700c))
-* **cli:** add Cursor proxy and update checks ([023bbaa](https://github.com/impact-tools/cli/commit/023bbaaad3230961feac36c3145ca510c7a7163f))
-* **db:** per-user traffic rollups, ledger publication filter and downtime minutes ([33bc472](https://github.com/impact-tools/cli/commit/33bc47280db54485aa839d158e0928b209e915de))
-* initialize Impact CLI repository ([1877489](https://github.com/impact-tools/cli/commit/18774892a5cf997c738cd98e26deb878de17af0e))
-
+- **cli:** add Cursor proxy and update checks ([66ead6d](https://github.com/impact-tools/cli/commit/66ead6d8643ac2baffb83048a565f4ea9511700c))
+- **cli:** add Cursor proxy and update checks ([023bbaa](https://github.com/impact-tools/cli/commit/023bbaaad3230961feac36c3145ca510c7a7163f))
+- **db:** per-user traffic rollups, ledger publication filter and downtime minutes ([33bc472](https://github.com/impact-tools/cli/commit/33bc47280db54485aa839d158e0928b209e915de))
+- initialize Impact CLI repository ([1877489](https://github.com/impact-tools/cli/commit/18774892a5cf997c738cd98e26deb878de17af0e))
 
 ### Bug Fixes
 
-* **auth:** scope device-code sessions and block persistent access from impersonation ([9c8e818](https://github.com/impact-tools/cli/commit/9c8e8188d26783bda34763bc3e179a5f9cb63ff0))
-* **cli:** keep proxy secrets out of argv and forward every Codex route ([6436c26](https://github.com/impact-tools/cli/commit/6436c2698436bdd6eb8ed524810c2a05fdf83974))
-* **cli:** pin Effect platform dependency ([e0662d1](https://github.com/impact-tools/cli/commit/e0662d10aa9b7a22a165f232160d42ce1a99586f))
-* **cli:** refresh managed Cursor auth state once ([4cab4ef](https://github.com/impact-tools/cli/commit/4cab4efa336ff6f252c036d62283acb86fd35daf))
-* **cli:** reuse Cursor Desktop auth state ([98ac833](https://github.com/impact-tools/cli/commit/98ac833b3ea4726b558326c499aef7c15f7da76a))
-* **cursor:** launch Desktop with the existing user profile ([f699184](https://github.com/impact-tools/cli/commit/f699184984cc2f298bef86f10bbc0c529157373f))
-* **release:** recover GitHub 0.2.1 release ([e27cb73](https://github.com/impact-tools/cli/commit/e27cb73963e9a3d369849c0156ded60ccc791abb))
-* **schemas:** sync the sidecar price docs with the monorepo schemas ([b8ec3d4](https://github.com/impact-tools/cli/commit/b8ec3d42ab7092b003ecc208737ea45f5fe2be6a))
-* **tests:** update proxy routes test to check for server and gateway sources ([9205c3d](https://github.com/impact-tools/cli/commit/9205c3d18cb60b91e221a3aa9e7120a2b7c70e4c))
-* update API base URLs in configuration and documentation ([ee6af52](https://github.com/impact-tools/cli/commit/ee6af52b82604f7013b12171f916fe86dd19879d))
-
+- **auth:** scope device-code sessions and block persistent access from impersonation ([9c8e818](https://github.com/impact-tools/cli/commit/9c8e8188d26783bda34763bc3e179a5f9cb63ff0))
+- **cli:** keep proxy secrets out of argv and forward every Codex route ([6436c26](https://github.com/impact-tools/cli/commit/6436c2698436bdd6eb8ed524810c2a05fdf83974))
+- **cli:** pin Effect platform dependency ([e0662d1](https://github.com/impact-tools/cli/commit/e0662d10aa9b7a22a165f232160d42ce1a99586f))
+- **cli:** refresh managed Cursor auth state once ([4cab4ef](https://github.com/impact-tools/cli/commit/4cab4efa336ff6f252c036d62283acb86fd35daf))
+- **cli:** reuse Cursor Desktop auth state ([98ac833](https://github.com/impact-tools/cli/commit/98ac833b3ea4726b558326c499aef7c15f7da76a))
+- **cursor:** launch Desktop with the existing user profile ([f699184](https://github.com/impact-tools/cli/commit/f699184984cc2f298bef86f10bbc0c529157373f))
+- **release:** recover GitHub 0.2.1 release ([e27cb73](https://github.com/impact-tools/cli/commit/e27cb73963e9a3d369849c0156ded60ccc791abb))
+- **schemas:** sync the sidecar price docs with the monorepo schemas ([b8ec3d4](https://github.com/impact-tools/cli/commit/b8ec3d42ab7092b003ecc208737ea45f5fe2be6a))
+- **tests:** update proxy routes test to check for server and gateway sources ([9205c3d](https://github.com/impact-tools/cli/commit/9205c3d18cb60b91e221a3aa9e7120a2b7c70e4c))
+- update API base URLs in configuration and documentation ([ee6af52](https://github.com/impact-tools/cli/commit/ee6af52b82604f7013b12171f916fe86dd19879d))
 
 ### Miscellaneous Chores
 
-* release 0.1.1 ([ed49ee6](https://github.com/impact-tools/cli/commit/ed49ee6eab0c48e1c011441f338748589a1c239c))
+- release 0.1.1 ([ed49ee6](https://github.com/impact-tools/cli/commit/ed49ee6eab0c48e1c011441f338748589a1c239c))
 
 ## [0.2.1](https://github.com/impact-tools/cli/compare/v0.1.1...v0.2.1) (2026-10-17)
 
-
 ### Features
 
-* **cli:** add shared Cursor, Codex and Antigravity proxy integrations ([97c8b55](https://github.com/impact-tools/cli/commit/97c8b55))
+- **cli:** add shared Cursor, Codex and Antigravity proxy integrations ([97c8b55](https://github.com/impact-tools/cli/commit/97c8b55))
 
 ## [0.1.1](https://github.com/impact-tools/cli/compare/v0.2.0...v0.1.1) (2026-10-17)
 
-
 ### Features
 
-* **cli:** add Cursor proxy and update checks ([66ead6d](https://github.com/impact-tools/cli/commit/66ead6d8643ac2baffb83048a565f4ea9511700c))
-* **cli:** add Cursor proxy and update checks ([023bbaa](https://github.com/impact-tools/cli/commit/023bbaaad3230961feac36c3145ca510c7a7163f))
-* **db:** per-user traffic rollups, ledger publication filter and downtime minutes ([33bc472](https://github.com/impact-tools/cli/commit/33bc47280db54485aa839d158e0928b209e915de))
-* initialize Impact CLI repository ([1877489](https://github.com/impact-tools/cli/commit/18774892a5cf997c738cd98e26deb878de17af0e))
-
+- **cli:** add Cursor proxy and update checks ([66ead6d](https://github.com/impact-tools/cli/commit/66ead6d8643ac2baffb83048a565f4ea9511700c))
+- **cli:** add Cursor proxy and update checks ([023bbaa](https://github.com/impact-tools/cli/commit/023bbaaad3230961feac36c3145ca510c7a7163f))
+- **db:** per-user traffic rollups, ledger publication filter and downtime minutes ([33bc472](https://github.com/impact-tools/cli/commit/33bc47280db54485aa839d158e0928b209e915de))
+- initialize Impact CLI repository ([1877489](https://github.com/impact-tools/cli/commit/18774892a5cf997c738cd98e26deb878de17af0e))
 
 ### Bug Fixes
 
-* **auth:** scope device-code sessions and block persistent access from impersonation ([9c8e818](https://github.com/impact-tools/cli/commit/9c8e8188d26783bda34763bc3e179a5f9cb63ff0))
-* **cli:** keep proxy secrets out of argv and forward every Codex route ([6436c26](https://github.com/impact-tools/cli/commit/6436c2698436bdd6eb8ed524810c2a05fdf83974))
-* **cli:** refresh managed Cursor auth state once ([4cab4ef](https://github.com/impact-tools/cli/commit/4cab4efa336ff6f252c036d62283acb86fd35daf))
-* **cli:** reuse Cursor Desktop auth state ([98ac833](https://github.com/impact-tools/cli/commit/98ac833b3ea4726b558326c499aef7c15f7da76a))
-* **cursor:** launch Desktop with the existing user profile ([f699184](https://github.com/impact-tools/cli/commit/f699184984cc2f298bef86f10bbc0c529157373f))
-* **schemas:** sync the sidecar price docs with the monorepo schemas ([b8ec3d4](https://github.com/impact-tools/cli/commit/b8ec3d42ab7092b003ecc208737ea45f5fe2be6a))
-* **tests:** update proxy routes test to check for server and gateway sources ([9205c3d](https://github.com/impact-tools/cli/commit/9205c3d18cb60b91e221a3aa9e7120a2b7c70e4c))
-* update API base URLs in configuration and documentation ([ee6af52](https://github.com/impact-tools/cli/commit/ee6af52b82604f7013b12171f916fe86dd19879d))
-
+- **auth:** scope device-code sessions and block persistent access from impersonation ([9c8e818](https://github.com/impact-tools/cli/commit/9c8e8188d26783bda34763bc3e179a5f9cb63ff0))
+- **cli:** keep proxy secrets out of argv and forward every Codex route ([6436c26](https://github.com/impact-tools/cli/commit/6436c2698436bdd6eb8ed524810c2a05fdf83974))
+- **cli:** refresh managed Cursor auth state once ([4cab4ef](https://github.com/impact-tools/cli/commit/4cab4efa336ff6f252c036d62283acb86fd35daf))
+- **cli:** reuse Cursor Desktop auth state ([98ac833](https://github.com/impact-tools/cli/commit/98ac833b3ea4726b558326c499aef7c15f7da76a))
+- **cursor:** launch Desktop with the existing user profile ([f699184](https://github.com/impact-tools/cli/commit/f699184984cc2f298bef86f10bbc0c529157373f))
+- **schemas:** sync the sidecar price docs with the monorepo schemas ([b8ec3d4](https://github.com/impact-tools/cli/commit/b8ec3d42ab7092b003ecc208737ea45f5fe2be6a))
+- **tests:** update proxy routes test to check for server and gateway sources ([9205c3d](https://github.com/impact-tools/cli/commit/9205c3d18cb60b91e221a3aa9e7120a2b7c70e4c))
+- update API base URLs in configuration and documentation ([ee6af52](https://github.com/impact-tools/cli/commit/ee6af52b82604f7013b12171f916fe86dd19879d))
 
 ### Miscellaneous Chores
 
-* release 0.1.1 ([ed49ee6](https://github.com/impact-tools/cli/commit/ed49ee6eab0c48e1c011441f338748589a1c239c))
+- release 0.1.1 ([ed49ee6](https://github.com/impact-tools/cli/commit/ed49ee6eab0c48e1c011441f338748589a1c239c))
 
 ## [0.2.0](https://github.com/impact-relay/cli/compare/v0.1.1...v0.2.0) (2026-10-08)
 
-
 ### Features
 
-* **cli:** add Cursor proxy and update checks ([66ead6d](https://github.com/impact-relay/cli/commit/66ead6d8643ac2baffb83048a565f4ea9511700c))
-* **cli:** add Cursor proxy and update checks ([023bbaa](https://github.com/impact-relay/cli/commit/023bbaaad3230961feac36c3145ca510c7a7163f))
+- **cli:** add Cursor proxy and update checks ([66ead6d](https://github.com/impact-relay/cli/commit/66ead6d8643ac2baffb83048a565f4ea9511700c))
+- **cli:** add Cursor proxy and update checks ([023bbaa](https://github.com/impact-relay/cli/commit/023bbaaad3230961feac36c3145ca510c7a7163f))
 
 ## [0.1.1](https://github.com/impact-relay/cli/compare/v0.1.0...v0.1.1) (2026-10-08)
 
-
 ### Miscellaneous Chores
 
-* release 0.1.1 ([ed49ee6](https://github.com/impact-relay/cli/commit/ed49ee6eab0c48e1c011441f338748589a1c239c))
+- release 0.1.1 ([ed49ee6](https://github.com/impact-relay/cli/commit/ed49ee6eab0c48e1c011441f338748589a1c239c))
 
 ## 0.1.0 (2026-10-08)
 
-
 ### Features
 
-* initialize Impact CLI repository ([1877489](https://github.com/impact-relay/cli/commit/18774892a5cf997c738cd98e26deb878de17af0e))
+- initialize Impact CLI repository ([1877489](https://github.com/impact-relay/cli/commit/18774892a5cf997c738cd98e26deb878de17af0e))
