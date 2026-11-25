@@ -67,7 +67,7 @@ Built on [Effect](https://effect.website): argument parsing, HTTP and the scoped
 
 ## Development
 
-This repository builds on its own with Bun 1.4.2:
+This repository builds on its own with Bun 1.4.5:
 
 ```sh
 bun install --frozen-lockfile
