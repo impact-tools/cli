@@ -25,7 +25,7 @@ export const isPerplexitySearch = (modelId: string) => modelId === PERPLEXITY_SE
 export const SEARCH_EFFORTS = ["low", "medium", "high"] as const;
 export type SearchEffort = (typeof SEARCH_EFFORTS)[number];
 
-export const DEFAULT_SEARCH_EFFORT: SearchEffort = "high";
+export const DEFAULT_SEARCH_EFFORT: SearchEffort = "low";
 
 const claudeSpellings = (id: string): readonly string[] => {
   const dotted = id.replace(/(\d+)-(\d+)(?=-\d{8}$|$)/, "$1.$2");
