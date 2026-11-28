@@ -14,19 +14,23 @@ import * as Http from "../src/api/Http.ts";
 import { createDeviceClient, waitForDeviceToken } from "../src/auth/Device.ts";
 import { command } from "../src/Command.ts";
 import { ApiKey, CreatedApiKey, DEFAULT_FUNDING, type KeyTools } from "../src/schemas/Billing.ts";
-import { DEFAULT_SEARCH_EFFORT, SEARCH_MODEL_ID } from "../src/schemas/ModelVocabulary.ts";
+import { DEFAULT_SEARCH_DEPTH } from "../src/schemas/ModelVocabulary.ts";
 import { makeOutput, Output } from "../src/ui/Output.ts";
 import { isolatedEnvironment } from "./support/Environment.ts";
 import { catalog } from "./support/Impact.ts";
 
-/** A new key's tools as the server answers them: the defaults are the server's, not public. */
+/**
+ * A new key's tools as the server answers them: the defaults are the server's, not public, and the
+ * retired search model and level come along for CLI 0.8.1 and older.
+ */
 const KEY_TOOLS: KeyTools = {
   webSearch: true,
-  searchModel: SEARCH_MODEL_ID,
-  searchEffort: DEFAULT_SEARCH_EFFORT,
+  searchDepth: DEFAULT_SEARCH_DEPTH,
   streamLive: false,
   replaceNativeSearch: false,
   vision: true,
+  searchModel: "web",
+  searchEffort: "low",
 };
 /** The retired smart routing the server still sends with every key, for CLI 0.5.0 and older. */
 const RETIRED_ROUTING = { enabled: false, targets: [], ceiling: "max" } as const;

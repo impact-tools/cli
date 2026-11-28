@@ -1,8 +1,8 @@
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { Rpc } from "effect/rpc";
 
 import { Forbidden, NotFound } from "./Errors.ts";
-import { SEARCH_EFFORTS } from "./ModelVocabulary.ts";
+import { DEFAULT_SEARCH_DEPTH, SEARCH_DEPTHS } from "./ModelVocabulary.ts";
 
 /** Instants are Unix ms; money is micro-USD integers throughout. */
 const Instant = Schema.Finite;
@@ -71,10 +71,12 @@ export const fundingGroupActive = (funding: readonly FundingStep[], source: Fund
 export const KeyTools = Schema.Struct({
   /** Models without hosted search get a `web_search` tool the gateway answers. */
   webSearch: Schema.Boolean,
-  /** The Gemini model that answers those searches; they are charged at its prices on Models. */
-  searchModel: Schema.String,
-  /** How hard the search model thinks; one of the model's `searchEfforts`. */
-  searchEffort: Schema.Literals(SEARCH_EFFORTS),
+  /**
+   * How deep those searches go (`SEARCH_DEPTHS`); each is charged at the price of the depth it ran at
+   * (`WEB_SEARCH_PRICES`). A key saved before depths existed, or sent by a client that doesn't know
+   * them, reads as `auto`.
+   */
+  searchDepth: Schema.Literals(SEARCH_DEPTHS).pipe(Schema.withDecodingDefaultKey(Effect.succeed(DEFAULT_SEARCH_DEPTH))),
   /** Stream text as the model writes it instead of holding it until the search decision. */
   streamLive: Schema.Boolean,
   /**
@@ -84,6 +86,13 @@ export const KeyTools = Schema.Struct({
   replaceNativeSearch: Schema.Boolean,
   /** Text-only models get a description of each image in place of the image. */
   vision: Schema.Boolean,
+  /**
+   * Retired: the Gemini model and reasoning level that answered searches before Impact's own search
+   * replaced them. Kept so CLI 0.8.1 and older and SDK 0.2.1 and older, which require both on a key,
+   * can still decode one: the server sends `RETIRED_KEY_SEARCH` and ignores what a client sends.
+   */
+  searchModel: Schema.optionalKey(Schema.String),
+  searchEffort: Schema.optionalKey(Schema.Literals(["low", "medium", "high"])),
 });
 export type KeyTools = typeof KeyTools.Type;
 

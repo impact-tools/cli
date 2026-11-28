@@ -1,5 +1,5 @@
 /**
- * The model catalog's vocabulary without its data: the reasoning efforts, the web search defaults and
+ * The model catalog's vocabulary without its data: the reasoning efforts, the web search depths and
  * the spellings a Claude model answers to. The CLI copies this file but not the catalog, because it
  * learns the models themselves, prices included, from `GET /v1/models`; nothing here changes when a
  * model is added or repriced.
@@ -9,23 +9,18 @@
 export const MODEL_EFFORTS = ["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra"] as const;
 export type ModelEffort = (typeof MODEL_EFFORTS)[number];
 
-/** The model that answers the gateway's `web_search` unless the key names another; searches are priced at it. */
-export const SEARCH_MODEL_ID = "gemini-4-hydrogen";
-
 /**
- * The `searchModel` a key takes to search on Perplexity's web accounts instead of a Gemini model: a
- * Pro Search on a supported account, answered with sources, priced per search.
+ * How deep the gateway's `web_search` goes, set per key: `fast` answers in about two seconds, `deep`
+ * searches in several steps and takes about four, and `auto` lets Impact pick one of the two for each
+ * query. A search is charged at the price of the depth it ran at (`WEB_SEARCH_PRICES`).
  */
-export const PERPLEXITY_SEARCH_MODEL = "perplexity";
+export const SEARCH_DEPTHS = ["auto", "fast", "deep"] as const;
+export type SearchDepth = (typeof SEARCH_DEPTHS)[number];
 
-/** Whether a key's `searchModel` names Perplexity rather than a Gemini model. */
-export const isPerplexitySearch = (modelId: string) => modelId === PERPLEXITY_SEARCH_MODEL;
+/** The depths a search runs at, once `auto` is decided. */
+export type SearchRunDepth = Exclude<SearchDepth, "auto">;
 
-/** How hard the search model thinks: the Gemini 3 thinking levels, lowest first. */
-export const SEARCH_EFFORTS = ["low", "medium", "high"] as const;
-export type SearchEffort = (typeof SEARCH_EFFORTS)[number];
-
-export const DEFAULT_SEARCH_EFFORT: SearchEffort = "low";
+export const DEFAULT_SEARCH_DEPTH: SearchDepth = "auto";
 
 const claudeSpellings = (id: string): readonly string[] => {
   const dotted = id.replace(/(\d+)-(\d+)(?=-\d{8}$|$)/, "$1.$2");

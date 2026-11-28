@@ -1,5 +1,7 @@
 import { Schema } from "effect";
 
+import type { SearchRunDepth } from "./ModelVocabulary.ts";
+
 /** Millionths of a US dollar: sub-cent prices stay integers all the way into the ledger. */
 export type UsdMicros = number;
 
@@ -54,6 +56,15 @@ export const SIDECAR_PRICES = {
    */
   imageDescription: 500,
 } as const satisfies Record<string, UsdMicros>;
+
+/**
+ * What one of the gateway's web searches costs, by the depth it ran at: Impact's own cost, with no
+ * markup ($7 per 1,000 fast searches, $12 per 1,000 deep ones). A search that didn't answer is free.
+ */
+export const WEB_SEARCH_PRICES = {
+  fast: 7_000,
+  deep: 12_000,
+} as const satisfies Record<SearchRunDepth, UsdMicros>;
 
 /**
  * Anthropic's server-side web search, per search ($10 per 1,000 list price). Charged at the Claude
