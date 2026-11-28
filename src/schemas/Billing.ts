@@ -1,8 +1,7 @@
-import { Effect, Schema } from "effect";
+import { Schema } from "effect";
 import { Rpc } from "effect/rpc";
 
 import { Forbidden, NotFound } from "./Errors.ts";
-import { DEFAULT_SEARCH_DEPTH, SEARCH_DEPTHS } from "./ModelVocabulary.ts";
 
 /** Instants are Unix ms; money is micro-USD integers throughout. */
 const Instant = Schema.Finite;
@@ -67,18 +66,14 @@ export const groupPots = (funding: readonly FundingStep[], source: FundingSource
 export const fundingGroupActive = (funding: readonly FundingStep[], source: FundingSource): boolean =>
   funding.some((step) => step.enabled && impactPaid(step.source) === impactPaid(source));
 
-/** The calls the gateway makes on a model's behalf, set per key. */
+/**
+ * The calls the gateway makes on a model's behalf, set per key. Its searches always pick their depth
+ * per query (`SEARCH_DEPTHS`' `auto`) and are charged at the price of the depth they ran at
+ * (`WEB_SEARCH_PRICES`); text streams as the model writes it.
+ */
 export const KeyTools = Schema.Struct({
   /** Models without hosted search get a `web_search` tool the gateway answers. */
   webSearch: Schema.Boolean,
-  /**
-   * How deep those searches go (`SEARCH_DEPTHS`); each is charged at the price of the depth it ran at
-   * (`WEB_SEARCH_PRICES`). A key saved before depths existed, or sent by a client that doesn't know
-   * them, reads as `auto`.
-   */
-  searchDepth: Schema.Literals(SEARCH_DEPTHS).pipe(Schema.withDecodingDefaultKey(Effect.succeed(DEFAULT_SEARCH_DEPTH))),
-  /** Stream text as the model writes it instead of holding it until the search decision. */
-  streamLive: Schema.Boolean,
   /**
    * Models with their own search also get the gateway's `web_search` in its place. Codex's native
    * Responses turns keep OpenAI's hosted search.
@@ -88,11 +83,13 @@ export const KeyTools = Schema.Struct({
   vision: Schema.Boolean,
   /**
    * Retired: the Gemini model and reasoning level that answered searches before Impact's own search
-   * replaced them. Kept so CLI 0.8.1 and older and SDK 0.2.1 and older, which require both on a key,
-   * can still decode one: the server sends `RETIRED_KEY_SEARCH` and ignores what a client sends.
+   * replaced them, and the choice to hold text until the search decision, which every key now
+   * streams. Kept so CLI 0.8.1 and older and SDK 0.2.1 and older, which require them on a key, can
+   * still decode one: the server sends `RETIRED_KEY_TOOLS` and ignores what a client sends.
    */
   searchModel: Schema.optionalKey(Schema.String),
   searchEffort: Schema.optionalKey(Schema.Literals(["low", "medium", "high"])),
+  streamLive: Schema.optionalKey(Schema.Boolean),
 });
 export type KeyTools = typeof KeyTools.Type;
 

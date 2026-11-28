@@ -10,9 +10,10 @@ export const MODEL_EFFORTS = ["none", "minimal", "low", "medium", "high", "xhigh
 export type ModelEffort = (typeof MODEL_EFFORTS)[number];
 
 /**
- * How deep the gateway's `web_search` goes, set per key: `fast` answers in about two seconds, `deep`
- * searches in several steps and takes about four, and `auto` lets Impact pick one of the two for each
- * query. A search is charged at the price of the depth it ran at (`WEB_SEARCH_PRICES`).
+ * How deep one of the gateway's web searches goes: `fast` answers in about two seconds, `deep`
+ * searches in several steps and takes about four, and `auto`, how every key searches, lets Impact
+ * pick one of the two for each query. A search is charged at the price of the depth it ran at
+ * (`WEB_SEARCH_PRICES`).
  */
 export const SEARCH_DEPTHS = ["auto", "fast", "deep"] as const;
 export type SearchDepth = (typeof SEARCH_DEPTHS)[number];
