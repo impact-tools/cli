@@ -41,6 +41,21 @@ export const antigravityCliSteps = (options: SetupOptions): SetupStep[] => [
   commandStep("launch", options.platform, ["impact antigravity"]),
 ];
 
+/**
+ * ZCode, Z.ai's desktop agent: Settings → Model settings → Add provider → Create custom provider, in the
+ * Anthropic Messages format at the API's root (ZCode adds `/v1/messages` itself), then «Add model» with an id
+ * and «Test model». The same provider in the Chat Completions format takes the `/v1` URL instead.
+ */
+export const zcodeSteps = (options: SetupOptions): SetupStep[] => [
+  fieldsStep([
+    { label: "Name", value: "Impact" },
+    { label: "API format", value: "Anthropic Messages" },
+    { label: "Base URL", value: anthropicUrl(options) },
+    { label: "API key", value: options.apiKey },
+    { label: "Add model", value: startModel(options).id },
+  ]),
+];
+
 /** Cline's and Roo Code's OpenAI Compatible provider. */
 const openAiCompatibleFields = (options: SetupOptions, model: string): SetupStep[] => [
   fieldsStep([

@@ -159,6 +159,21 @@ describe("OpenCode", () => {
   });
 });
 
+describe("ZCode", () => {
+  it("adds a custom provider in the Anthropic format at the API's root, with the key and the start model", () => {
+    assert.deepStrictEqual(setupMethods("zcode"), ["manual"]);
+    assert.deepStrictEqual(setupInputs("zcode", "manual"), { platform: false, apiKey: true });
+    const fields = setupSteps("zcode", "manual", options()).find((step) => step.kind === "fields");
+    assert.deepStrictEqual(fields?.kind === "fields" ? fields.fields : [], [
+      { label: "Name", value: "Impact" },
+      { label: "API format", value: "Anthropic Messages" },
+      { label: "Base URL", value: "https://api.impact-relay.com" },
+      { label: "API key", value: key },
+      { label: "Add model", value: DEFAULT_MODEL },
+    ]);
+  });
+});
+
 describe("editors and chat apps", () => {
   it("puts the start model first where a client starts on the first", () => {
     const steps = setupSteps("continue", "manual", options());

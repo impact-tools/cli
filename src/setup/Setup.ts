@@ -16,6 +16,7 @@ import {
   openWebUiSteps,
   otherSteps,
   rooCodeSteps,
+  zcodeSteps,
   zedSteps,
 } from "./Tools.ts";
 
@@ -25,16 +26,18 @@ export type SetupMethod = "cli" | "manual";
 type Steps = (options: SetupOptions) => SetupStep[];
 
 /**
- * Every tool a setup can be generated for, in the order the docs list them, with the steps of each
- * method it supports. `group` sorts the docs' picker; `label` is the tool's own name.
+ * Every tool a setup can be generated for, in the order the docs list them (the agents by how many
+ * people connect them), with the steps of each method it supports. `group` sorts the docs' picker;
+ * `label` is the tool's own name.
  */
 export const SETUP_TOOLS = {
   "claude-code": { label: "Claude Code", group: "agent", cli: claudeCliSteps, manual: claudeManualSteps },
   codex: { label: "Codex", group: "agent", cli: codexCliSteps, manual: codexManualSteps },
+  opencode: { label: "OpenCode", group: "agent", cli: openCodeCliSteps, manual: openCodeManualSteps },
+  zcode: { label: "ZCode", group: "agent", manual: zcodeSteps },
+  "kilo-code": { label: "Kilo Code", group: "agent", cli: kiloCliSteps, manual: kiloManualSteps },
   cursor: { label: "Cursor", group: "agent", cli: cursorCliSteps, manual: cursorManualSteps },
   antigravity: { label: "Antigravity", group: "agent", cli: antigravityCliSteps },
-  "kilo-code": { label: "Kilo Code", group: "agent", cli: kiloCliSteps, manual: kiloManualSteps },
-  opencode: { label: "OpenCode", group: "agent", cli: openCodeCliSteps, manual: openCodeManualSteps },
   cline: { label: "Cline", group: "editor", manual: clineSteps },
   "roo-code": { label: "Roo Code", group: "editor", manual: rooCodeSteps },
   continue: { label: "Continue", group: "editor", manual: continueSteps },
