@@ -67,6 +67,23 @@ export const WEB_SEARCH_PRICES = {
 } as const satisfies Record<SearchRunDepth, UsdMicros>;
 
 /**
+ * What one code run in Impact Chat's sandbox costs by default, whatever it computes: $0.01, paid per
+ * run. The server may be set to another price without a release; the chat shows this one.
+ */
+export const SANDBOX_RUN_MICROS = 10_000 satisfies UsdMicros;
+
+/**
+ * Default floor and maximum hold for a cloud browser session in Impact Chat:
+ * - `BROWSER_MINUTE_MICROS`: $0.002 per minute ($0.12/h, vs Browser Use's $0.06/h);
+ * - `BROWSER_STEP_MIN_MICROS`: $0.005 minimum per started session;
+ * - `BROWSER_HOLD_MICROS`: $0.05 reserved per session (covers 5 min + ~8 MB residential proxy).
+ * Settled from Browser Use's reported `browserCost + proxyCost` (×2, capped by `BROWSER_HOLD_MICROS`).
+ */
+export const BROWSER_MINUTE_MICROS = 2_000 satisfies UsdMicros;
+export const BROWSER_STEP_MIN_MICROS = 5_000 satisfies UsdMicros;
+export const BROWSER_HOLD_MICROS = 50_000 satisfies UsdMicros;
+
+/**
  * Anthropic's server-side web search, per search ($10 per 1,000 list price). Charged at the Claude
  * model's tariff share of list (`tariffFeeMicros`), like its tokens.
  */
