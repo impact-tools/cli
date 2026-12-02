@@ -1,6 +1,6 @@
 {
   "name": "@impact-relay/cli",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "description": "Launch coding clients through Impact LLM.",
   "repository": {
     "type": "git",

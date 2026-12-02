@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/impact-tools/cli/compare/v0.8.1...v0.9.0) (2026-11-30)
+
+
+### Features
+
+* **setup:** add ZCode to the setup tools ([6f13b7e](https://github.com/impact-tools/cli/commit/6f13b7e523db8782d94d330fca990488f424869c))
+
 ## [0.8.1](https://github.com/impact-tools/cli/compare/v0.8.0...v0.8.1) (2026-11-13)
 
 
