@@ -101,6 +101,25 @@ const OpenAiModel = Schema.Struct({
   capabilities: Schema.Array(Schema.String),
   reasoning_efforts: Schema.Array(Schema.String),
   pricing: ModelListPricing,
+  /** OpenRouter's fields, for the readers that take its list; servers before them sent none. */
+  name: Schema.optional(Schema.String),
+  architecture: Schema.optional(
+    Schema.Struct({
+      input_modalities: Schema.Array(Schema.String),
+      output_modalities: Schema.Array(Schema.String),
+    }),
+  ),
+  top_provider: Schema.optional(Schema.Struct({ context_length: Count, max_completion_tokens: Count })),
+  /** Prices of one token as exact decimal strings, in `currency` (USD unless the list asked for another). */
+  pricing_per_token: Schema.optional(
+    Schema.Struct({
+      prompt: Schema.String,
+      completion: Schema.String,
+      input_cache_read: Schema.String,
+      input_cache_write: Schema.String,
+      currency: Schema.String,
+    }),
+  ),
 });
 
 export const OpenAiModelList = Schema.Struct({ object: Schema.Literal("list"), data: Schema.Array(OpenAiModel) });

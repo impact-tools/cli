@@ -71,6 +71,7 @@ const sample = (path: string) => path.replace(/\/:\w+/g, "/gpt-6.1-sol");
 const CLOSED_API_ROUTES: Readonly<Record<string, string>> = {
   "/v1/keys/self/revoke": "a client must never revoke the key it runs on",
   "/v1/alpha/*": "server-side context management is off on Impact",
+  "/v1/pricing/new-api": "a public price list for trackers; no client calls it",
 };
 
 describe.skipIf(!hasServerSources)("proxy routes against the server", () => {
