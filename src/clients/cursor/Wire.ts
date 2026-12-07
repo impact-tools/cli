@@ -188,6 +188,7 @@ export class CursorWire {
           });
       }
     }
+    wire.defineBidiAppend();
     const visited = new Set<string>();
     const validate = (type: MessageType) => {
       if (visited.has(type.typeName)) return;
@@ -204,6 +205,31 @@ export class CursorWire {
     ])
       validate(wire.type(required));
     return wire;
+  }
+  /**
+   * Cursor 3.30 moved `BidiService` and its two messages out of the workbench bundle into its extension
+   * hosts, which declare them in a compact form this parser does not read, while the editor still posts
+   * `BidiAppend` beside `RunSSE` and `RunPoll`. The shape has not changed since the transport appeared
+   * (data, request ID, sequence number, binary data; an empty answer), so it is declared here whenever
+   * the bundle leaves it out. A bundle that declares it keeps its own.
+   */
+  private defineBidiAppend() {
+    const path = "/aiserver.v1.BidiService/BidiAppend";
+    const requestId = this.types.get("aiserver.v1.BidiRequestId");
+    if (this.methods.has(path) || !requestId) return;
+    const input =
+      this.types.get("aiserver.v1.BidiAppendRequest") ??
+      proto3.makeMessageType("aiserver.v1.BidiAppendRequest", () => [
+        { no: 1, name: "data", kind: "scalar", T: 9 },
+        { no: 2, name: "request_id", kind: "message", T: requestId },
+        { no: 3, name: "append_seqno", kind: "scalar", T: 3 },
+        { no: 4, name: "data_binary", kind: "scalar", T: 12 },
+      ]);
+    const output =
+      this.types.get("aiserver.v1.BidiAppendResponse") ?? proto3.makeMessageType("aiserver.v1.BidiAppendResponse", []);
+    this.types.set(input.typeName, input);
+    this.types.set(output.typeName, output);
+    this.methods.set(path, { input: input.typeName, output: output.typeName, kind: "unary" });
   }
   type(name: string): MessageType {
     const type = this.types.get(name);
