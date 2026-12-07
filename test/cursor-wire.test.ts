@@ -59,6 +59,43 @@ describe("Cursor installed descriptor codecs", () => {
     expect(wire.type("agent.v1.AgentClientMessage")).toBeTruthy();
     expect(() => wire.type("agent.v1.UnsupportedShape")).toThrow("Cursor descriptor missing");
   });
+  it("declares BidiAppend for a bundle that leaves BidiService to its extension hosts", () => {
+    // Cursor 3.30 keeps BidiRequestId in the workbench bundle and declares BidiService elsewhere.
+    const wire = CursorWire.fromBundle(
+      `${fixture}B=A.makeMessageType("aiserver.v1.BidiRequestId",()=>[{no:1,name:"request_id",kind:"scalar",T:9}]);`,
+    );
+    expect(wire.method("/aiserver.v1.BidiService/BidiAppend")).toEqual({
+      input: "aiserver.v1.BidiAppendRequest",
+      output: "aiserver.v1.BidiAppendResponse",
+      kind: "unary",
+    });
+    // data = "6162", request_id { request_id = "run" }, append_seqno = 7, data_binary = 0x01 0x02.
+    const sent = Buffer.from("0a04363136321205" + "0a0372756e" + "1807" + "22020102", "hex");
+    const input = wire.decode("aiserver.v1.BidiAppendRequest", sent);
+    expect(input.data).toBe("6162");
+    expect(input.requestId.requestId).toBe("run");
+    expect(input.appendSeqno).toBe(7n);
+    expect(Array.from(input.dataBinary)).toEqual([1, 2]);
+    expect(wire.encode("aiserver.v1.BidiAppendRequest", input).equals(sent)).toBe(true);
+    expect(wire.encode("aiserver.v1.BidiAppendResponse", {})).toHaveLength(0);
+  });
+  it("keeps the bundle's own BidiAppend and declares none without BidiRequestId", () => {
+    const own = CursorWire.fromBundle(
+      `${fixture}B=A.makeMessageType("aiserver.v1.BidiRequestId",()=>[{no:1,name:"request_id",kind:"scalar",T:9}]),
+      Q=A.makeMessageType("aiserver.v1.BidiAppendRequest",()=>[{no:2,name:"request_id",kind:"message",T:B},{no:9,name:"extra",kind:"scalar",T:9}]),
+      R=A.makeMessageType("aiserver.v1.BidiAppendResponse",[]),
+      bidi={typeName:"aiserver.v1.BidiService",methods:{append:{name:"BidiAppend",I:Q,O:R,kind:K.Unary}}};`,
+    );
+    expect(
+      own
+        .type("aiserver.v1.BidiAppendRequest")
+        .fields.list()
+        .map((field) => field.no),
+    ).toEqual([2, 9]);
+    const none = CursorWire.fromBundle(fixture);
+    expect(none.method("/aiserver.v1.BidiService/BidiAppend")).toBeUndefined();
+    expect(() => none.type("aiserver.v1.BidiAppendRequest")).toThrow("Cursor descriptor missing");
+  });
   it("resolves type aliases followed by braces from minified bundles", () => {
     const wire = CursorWire.fromBundle(`${fixture}T={no:1,name:"state",kind:"enum",T:A.getEnumType(E)};U=T;`);
     expect(wire.type("agent.v1.AgentServerMessage")).toBeTruthy();
