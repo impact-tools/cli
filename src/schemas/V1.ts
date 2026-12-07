@@ -59,6 +59,19 @@ export const V1Usage = Schema.Struct({
     secondary_window: Schema.Null,
   }),
   rate_limit_name: Schema.String,
+  /**
+   * What the key can still spend, in dollars: the smaller of the wallet and what is left of its
+   * monthly limit, requests in flight not subtracted (Sub2API's balance check reads it). Absent from
+   * servers before it.
+   */
+  remaining: Schema.optional(Schema.Finite),
+  /**
+   * The wallet's balance in dollars, never below zero and without the key's monthly limit, requests in flight
+   * not subtracted. Absent from servers before it.
+   */
+  balance: Schema.optional(Schema.Finite),
+  /** Always true: a key that isn't valid gets 401. Absent from servers before it. */
+  isValid: Schema.optional(Schema.Boolean),
 });
 export type V1Usage = typeof V1Usage.Type;
 
@@ -231,3 +244,42 @@ export const CodexModelCatalog = Schema.Struct({
   models: Schema.Array(Schema.Union([CodexCatalogModel, CodexNativeModel])),
 });
 export type CodexModelCatalog = typeof CodexModelCatalog.Type;
+
+// ---------------------------------------------------------------------------------------------
+// GET /v1/dashboard/billing/{subscription,usage,credit_grants}, and the same paths without /v1
+
+/*
+ * A key's balance in the shapes of OpenAI's old billing documents, which New API and one-api read as a
+ * channel's balance. Every amount is the key's own: what it has for the month (what is left plus what
+ * it has spent since its UTC month began), what it has spent, and what is left. No CLI reads these.
+ */
+
+/** The key's month in USD: every limit is what is left plus what the key has spent this month. */
+export const BillingSubscription = Schema.Struct({
+  object: Schema.Literal("billing_subscription"),
+  /** Always true: a client that reads false counts the usage of the last hundred days, not the month's. */
+  has_payment_method: Schema.Boolean,
+  soft_limit_usd: Schema.Finite,
+  hard_limit_usd: Schema.Finite,
+  system_hard_limit_usd: Schema.Finite,
+  /** When the key stops working, in Unix seconds; 0 for never. */
+  access_until: Count,
+});
+export type BillingSubscription = typeof BillingSubscription.Type;
+
+/** What the key has spent since its UTC month began, in US cents, whatever dates the request names. */
+export const BillingUsage = Schema.Struct({
+  object: Schema.Literal("list"),
+  total_usage: Schema.Finite,
+});
+export type BillingUsage = typeof BillingUsage.Type;
+
+/** The key's month in USD: granted (left plus spent), spent and left. No grants are listed. */
+export const CreditGrants = Schema.Struct({
+  object: Schema.Literal("credit_summary"),
+  total_granted: Schema.Finite,
+  total_used: Schema.Finite,
+  total_available: Schema.Finite,
+  grants: Schema.Struct({ object: Schema.Literal("list"), data: Schema.Array(Schema.Unknown) }),
+});
+export type CreditGrants = typeof CreditGrants.Type;
