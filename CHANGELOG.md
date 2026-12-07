@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.9.1](https://github.com/impact-tools/cli/compare/v0.9.0...v0.9.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **cursor:** agent turns fail on Cursor 3.30+ (BidiAppend missing from the workbench bundle); find Cursor on Windows ([0364bcd](https://github.com/impact-tools/cli/commit/0364bcdf5df10027d35fd8edd556601713d86f8b))
+* **cursor:** declare BidiAppend when the workbench bundle leaves it out ([fbf1937](https://github.com/impact-tools/cli/commit/fbf1937fd7b095eb09feeb96a9e073df28c14fe0))
+* **cursor:** find Cursor where its Windows setups install it ([655395e](https://github.com/impact-tools/cli/commit/655395e49d9ebe1428c9d3d1b1969d9a8fca3e42))
+
 ## [0.9.0](https://github.com/impact-tools/cli/compare/v0.8.1...v0.9.0) (2026-11-30)
 
 
