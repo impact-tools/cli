@@ -16,7 +16,7 @@ type Request = IncomingMessage | Http2ServerRequest;
 type Response = ServerResponse | Http2ServerResponse;
 const MAX_BODY = 4 * 1024 * 1024;
 // Commit messages are short, so they run on the cheapest capable model the account has.
-export const COMMIT_MODELS = ["claude-haiku-5-5", "gemini-3.8-flash"] as const;
+export const COMMIT_MODELS = ["claude-haiku-5-5", "gemini-3.5-flash-lite"] as const;
 const MAX_COMMIT_DIFF = 60_000;
 const publicRpc = new Set([
   "/aiserver.v1.ServerConfigService/GetServerConfig",
