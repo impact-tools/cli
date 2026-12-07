@@ -21,7 +21,7 @@ import { cursorProxy, isApiPath } from "../src/clients/cursor/Proxy.ts";
 const server = join(import.meta.dirname, "../../packages/server/src/v1");
 const gateway = join(import.meta.dirname, "../../packages/gateway/src/providers/chatgpt/Native.ts");
 const hasServerSources = existsSync(server) && existsSync(gateway);
-const ROUTE_FILES = ["Routes.ts", "ReadRoutes.ts", "NativeRoutes.ts", "GeminiRoutes.ts"];
+const ROUTE_FILES = ["Routes.ts", "ReadRoutes.ts", "NativeRoutes.ts", "GeminiRoutes.ts", "ResellerRoutes.ts"];
 /** The namespaces Impact's API, the Gemini API's own version and Codex's native protocols live under. */
 const API_PATH = /^\/(?:v1|v1beta|backend-api\/codex|api\/codex)\//;
 
@@ -74,6 +74,7 @@ const CLOSED_API_ROUTES: Readonly<Record<string, string>> = {
   "/v1/pricing/new-api": "a public price list for trackers; no client calls it",
   "/v1/dashboard/billing/*": "balance probes of New API and one-api relays; no client calls them",
   "/v1/key": "a reseller's client key reads its own balance; no client calls it",
+  "/v1/reseller/*": "a reseller's provisioning API, called with a management key from its own server",
 };
 
 describe.skipIf(!hasServerSources)("proxy routes against the server", () => {
