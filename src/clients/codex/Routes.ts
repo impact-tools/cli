@@ -33,6 +33,7 @@ export const CLOSED_CODEX_ROUTES: Readonly<Record<string, string>> = {
   "/v1/alpha/*": "server-side context management is off on Impact",
   "/v1/pricing/new-api": "a public price list for trackers; no client calls it",
   "/v1/dashboard/billing/*": "balance probes of New API and one-api relays; no client calls them",
+  "/v1/key": "a reseller's client key reads its own balance; no client calls it",
   "/backend-api/codex/alpha/*": "server-side context management is off on Impact",
 };
 

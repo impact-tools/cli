@@ -60,9 +60,9 @@ export const V1Usage = Schema.Struct({
   }),
   rate_limit_name: Schema.String,
   /**
-   * What the key can still spend, in dollars: the smaller of the wallet and what is left of its
-   * monthly limit, requests in flight not subtracted (Sub2API's balance check reads it). Absent from
-   * servers before it.
+   * What the key can still spend, in dollars: the least of the wallet and what is left of its monthly
+   * and lifetime limits, 0 for a key past its expiry, requests in flight not subtracted (Sub2API's balance
+   * check reads it). Absent from servers before it.
    */
   remaining: Schema.optional(Schema.Finite),
   /**
@@ -251,7 +251,8 @@ export type CodexModelCatalog = typeof CodexModelCatalog.Type;
 /*
  * A key's balance in the shapes of OpenAI's old billing documents, which New API and one-api read as a
  * channel's balance. Every amount is the key's own: what it has for the month (what is left plus what
- * it has spent since its UTC month began), what it has spent, and what is left. No CLI reads these.
+ * it has spent since its UTC month began), what it has spent, and what is left: the least of the wallet
+ * and what the key's monthly and lifetime limits leave, nothing once it has expired. No CLI reads these.
  */
 
 /** The key's month in USD: every limit is what is left plus what the key has spent this month. */
@@ -274,7 +275,11 @@ export const BillingUsage = Schema.Struct({
 });
 export type BillingUsage = typeof BillingUsage.Type;
 
-/** The key's month in USD: granted (left plus spent), spent and left. No grants are listed. */
+/**
+ * The key's grant in USD: granted (left plus spent), spent and left. What is spent counts from the key's
+ * UTC month, or over its whole life for a key with a lifetime limit, whose grant is then that limit while
+ * the balance covers it. No grants are listed.
+ */
 export const CreditGrants = Schema.Struct({
   object: Schema.Literal("credit_summary"),
   total_granted: Schema.Finite,
@@ -283,3 +288,33 @@ export const CreditGrants = Schema.Struct({
   grants: Schema.Struct({ object: Schema.Literal("list"), data: Schema.Array(Schema.Unknown) }),
 });
 export type CreditGrants = typeof CreditGrants.Type;
+
+// ---------------------------------------------------------------------------------------------
+// GET /v1/key
+
+/**
+ * The presented key's own limits, in the shape of OpenRouter's `GET /api/v1/key`, for scripts and the key
+ * check page. Amounts are USD; nothing of the owner's account is in it.
+ */
+export const V1Key = Schema.Struct({
+  data: Schema.Struct({
+    /** The key's name. */
+    label: Schema.String,
+    /** What the key may spend over its whole life; null for a key without such a limit. */
+    limit: Schema.NullOr(Schema.Finite),
+    /** What the key has spent over its whole life. */
+    usage: Schema.Finite,
+    /**
+     * What the key can still spend now, with or without a `limit`: the least of the balance it spends from
+     * and what its limits leave, never below zero, requests in flight not subtracted.
+     */
+    limit_remaining: Schema.Finite,
+    /** When the key stops working, as an ISO 8601 instant; null for never. */
+    expires_at: Schema.NullOr(Schema.String),
+    /** The model ids the key may call; null for every model. */
+    allowed_models: Schema.NullOr(Schema.Array(Schema.String)),
+    /** Whether the key is a client key, issued from someone else's balance. */
+    is_client: Schema.Boolean,
+  }),
+});
+export type V1Key = typeof V1Key.Type;
