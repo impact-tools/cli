@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/impact-tools/cli/compare/v0.13.0...v0.14.0) (2026-12-08)
+
+
+### Features
+
+* **cli:** impact daemon installs impactd 0.4.0 ([467628f](https://github.com/impact-tools/cli/commit/467628fe1ff50653f481916a06ec0734513383bf))
+
 ## [0.13.0](https://github.com/impact-tools/cli/compare/v0.12.0...v0.13.0) (2026-12-08)
 
 
