@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.2](https://github.com/impact-tools/cli/compare/v0.9.1...v0.9.2) (2026-12-07)
+
+
+### Bug Fixes
+
+* **cli:** Cursor's commit messages prefer Gemini 3.5 Flash-Lite after Claude Haiku ([1f5d555](https://github.com/impact-tools/cli/commit/1f5d5553ad6513763c5bc4fd221239754e9ebb83))
+
 ## [0.9.1](https://github.com/impact-tools/cli/compare/v0.9.0...v0.9.1) (2026-12-07)
 
 
