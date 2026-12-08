@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/impact-tools/cli/compare/v0.9.2...v0.10.0) (2026-12-08)
+
+
+### Features
+
+* **cli:** impact daemon installs, verifies and runs impactd ([66b107d](https://github.com/impact-tools/cli/commit/66b107d83e5a5843d5b478e7ab167e0f9caaa8d4))
+
 ## [0.9.2](https://github.com/impact-tools/cli/compare/v0.9.1...v0.9.2) (2026-12-07)
 
 
