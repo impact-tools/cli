@@ -13,7 +13,8 @@ export const Connection = Schema.Struct({
 });
 export type Connection = typeof Connection.Type;
 
-const loopback = (host: string) => ["localhost", "127.0.0.1", "[::1]"].includes(host) || host.endsWith(".localhost");
+export const loopback = (host: string) =>
+  ["localhost", "127.0.0.1", "[::1]"].includes(host) || host.endsWith(".localhost");
 
 /** Impact's origin: credentials, query, fragment and paths such as `/v1` are dropped. */
 export const baseUrl = (input: string) => {

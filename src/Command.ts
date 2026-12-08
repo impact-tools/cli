@@ -3,6 +3,7 @@ import { Command } from "effect/cli";
 import { CLIENTS } from "./clients/Launch.ts";
 import { login, logout } from "./commands/Auth.ts";
 import { clientCommand } from "./commands/Client.ts";
+import { daemon } from "./commands/Daemon.ts";
 import { doctor } from "./commands/Doctor.ts";
 import { helper, legacyAuth } from "./commands/Helper.ts";
 import { mcp } from "./commands/Mcp.ts";
@@ -22,7 +23,7 @@ export const command = Command.make("impact").pipe(
       ],
     },
     { group: "Diagnostics", commands: [doctor.pipe(Command.withShortDescription("Connection and installed clients"))] },
-    { group: "Connections", commands: [proxy, mcp] },
+    { group: "Connections", commands: [proxy, mcp, daemon] },
     helper,
     legacyAuth,
   ]),
