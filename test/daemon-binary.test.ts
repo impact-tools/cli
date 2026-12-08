@@ -14,6 +14,7 @@ import {
   installedPath,
   installedState,
   parseSha256Sums,
+  pinnedAsset,
   resolveBinary,
   type PinnedRelease,
 } from "../src/daemon/Binary.ts";
@@ -79,10 +80,25 @@ describe("impactd releases", () => {
     expect(() => parseSha256Sums(`${a}  impactd-linux-x64\n${"c".repeat(64)}  impactd-linux-x64\n`)).toThrow();
   });
 
-  it("ships a placeholder pin until the first release, and install says so", async () => {
-    expect(DAEMON_RELEASE.sha256).toEqual({});
-    const exit = await failure(installBinary());
-    expect(exit).toContain("pins no impactd release yet");
+  it("pins a released impactd: one SHA-256 for every OS and CPU it is installed on", () => {
+    expect(DAEMON_RELEASE.version).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(Object.keys(DAEMON_RELEASE.sha256).sort()).toEqual(
+      [
+        daemonAsset("darwin", "arm64"),
+        daemonAsset("darwin", "x64"),
+        daemonAsset("linux", "arm64"),
+        daemonAsset("linux", "x64"),
+        daemonAsset("win32", "x64"),
+      ].sort(),
+    );
+    for (const hash of Object.values(DAEMON_RELEASE.sha256)) expect(hash).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it("install says so when a CLI pins no release, or none for this machine", async () => {
+    expect(await failure(installBinary({ version: "0.0.0-unreleased", sha256: {} }))).toContain(
+      "pins no impactd release yet",
+    );
+    expect(await failure(pinnedAsset(DAEMON_RELEASE, "win32", "arm64"))).toContain("has no build for win32-arm64");
   });
 });
 

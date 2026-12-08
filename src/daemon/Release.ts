@@ -8,6 +8,12 @@
 import type { PinnedRelease } from "./Binary.ts";
 
 export const DAEMON_RELEASE: PinnedRelease = {
-  version: "0.0.0-unreleased",
-  sha256: {},
+  version: "0.1.0",
+  sha256: {
+    "impactd-darwin-arm64": "db4c64e42b2fc3e1f5d0e695835b5270187e7dd4e8d4c54694b08f71f79c5999",
+    "impactd-darwin-x64": "440db528ec07d0b60306eaade04df3d2f2b336eb7567675d2ac5f180f57727b4",
+    "impactd-linux-arm64": "a38947a041462608101576994294bbd77eebe119901e022376e36d550b68be3d",
+    "impactd-linux-x64": "ae2dd53a103495316b6be939ee9ca5180b42c58a498879d7cbb33f3319cf60a6",
+    "impactd-windows-x64.exe": "336ace2054adf2485b75406b326f8ebcd05e825ac564e4b076fd38973406ddcd",
+  },
 };

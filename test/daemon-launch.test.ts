@@ -1,11 +1,18 @@
+import type { AddressInfo } from "node:net";
+
 import { Effect } from "effect";
 import { execFile } from "node:child_process";
+import { once } from "node:events";
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { daemonAsset, installedPath } from "../src/daemon/Binary.ts";
 import { startDaemon } from "../src/daemon/Launch.ts";
+import { DAEMON_RELEASE } from "../src/daemon/Release.ts";
 import { isolatedEnvironment } from "./support/Environment.ts";
 import { killFakeDaemon, writeFakeDaemon } from "./support/FakeDaemon.ts";
 
@@ -103,15 +110,37 @@ describe("impact daemon", { timeout: 30_000 }, () => {
     expect(JSON.parse((await impact(["status", "--json"])).stdout)).toEqual({ state: "stopped", machine: null });
   });
 
-  it("says when impactd is not installed and no override is set", async () => {
+  it("says when impactd is not installed and no override is set; install fetches the pinned asset", async () => {
     const result = await run("bun", ["--no-env-file", entry, "daemon", "status", "--json"], {
       env: { ...process.env, HOME: environment.directory, IMPACT_DISABLE_UPDATE_CHECK: "1" },
     });
     expect(JSON.parse(result.stdout)).toMatchObject({ state: "not-installed" });
-    await expect(
-      run("bun", ["--no-env-file", entry, "daemon", "install"], {
-        env: { ...process.env, HOME: environment.directory, IMPACT_DISABLE_UPDATE_CHECK: "1", NO_COLOR: "1" },
-      }),
-    ).rejects.toMatchObject({ stderr: expect.stringContaining("pins no impactd release yet") });
+
+    // A local release host that has nothing: install asks it for the pinned version's asset and installs nothing.
+    const requested: string[] = [];
+    const server = createServer((request, response) => {
+      requested.push(request.url ?? "");
+      response.writeHead(404);
+      response.end("Not Found");
+    });
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    try {
+      await expect(
+        run("bun", ["--no-env-file", entry, "daemon", "install"], {
+          env: {
+            ...process.env,
+            HOME: environment.directory,
+            IMPACT_DISABLE_UPDATE_CHECK: "1",
+            NO_COLOR: "1",
+            IMPACT_DAEMON_RELEASES_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}/releases/download`,
+          },
+        }),
+      ).rejects.toMatchObject({ stderr: expect.stringContaining("HTTP 404") });
+    } finally {
+      server.close();
+    }
+    expect(requested).toEqual([`/releases/download/v${DAEMON_RELEASE.version}/${daemonAsset()}`]);
+    expect(existsSync(installedPath())).toBe(false);
   });
 });
