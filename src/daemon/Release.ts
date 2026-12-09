@@ -8,12 +8,12 @@
 import type { PinnedRelease } from "./Binary.ts";
 
 export const DAEMON_RELEASE: PinnedRelease = {
-  version: "0.6.0",
+  version: "0.6.1",
   sha256: {
-    "impactd-darwin-arm64": "87d2c6e68dbd4469737b7260c5fff7d47b9de7b538570977ac1c438a89cf3f44",
-    "impactd-darwin-x64": "c1ec05dca1daa607b862a2dc16a417b4ba902fcae825477cb810917ca86a9940",
-    "impactd-linux-arm64": "e1ae83dd373d1344ab188774ebda7045329f9b3565ee88a31e61f4ef47679a4a",
-    "impactd-linux-x64": "434b0a0ba876b1766b60a9c0a6f6c5f6a6077a97dd20d5c348fb458414219a2f",
-    "impactd-windows-x64.exe": "bcb306216f70506a1ad2f515f937d7f58df7c8ef23e90ac3d64ce54c9b831feb",
+    "impactd-darwin-arm64": "acc2f1cf8e0d2144c6d6ad3a2888518bdb00d1e6d1b5e0b2ba6fa7af5aaddfc2",
+    "impactd-darwin-x64": "75883111b6f17212c1fa51ac0c09b446d107d8a2719407fe4ead75c66d5421f0",
+    "impactd-linux-arm64": "25ef6731e6337b91dd667b4e882ab2066dbdf59e8ba25b7589204039644d65ae",
+    "impactd-linux-x64": "66514f110befe5caa73df08aebd78e6f71c836ff4466b5156621b1d17119b169",
+    "impactd-windows-x64.exe": "0a39bb16ab5e2c038699c16b8fd23f41add880f0a5ece7bd491c9fd9e75e70ae",
   },
 };
