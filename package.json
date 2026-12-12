@@ -25,8 +25,7 @@
     "prepack": "bun run build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --no-file-parallelism",
-    "test:coverage": "vitest run --no-file-parallelism --coverage",
-    "daemon:pin": "bun --no-env-file scripts/pin-daemon.ts"
+    "test:coverage": "vitest run --no-file-parallelism --coverage"
   },
   "devDependencies": {
     "@bufbuild/protobuf": "1.10.1",
