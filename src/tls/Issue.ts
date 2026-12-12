@@ -1,6 +1,5 @@
 import selfsigned from "selfsigned";
 
-export type CertificateAttributes = NonNullable<Parameters<typeof selfsigned.generate>[0]>;
 type GenerateOptions = NonNullable<Parameters<typeof selfsigned.generate>[1]>;
 export type CertificateExtensions = NonNullable<GenerateOptions["extensions"]>;
 

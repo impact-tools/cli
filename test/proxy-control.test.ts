@@ -2,7 +2,7 @@ import type { AddressInfo } from "node:net";
 
 import { Effect } from "effect";
 import { once } from "node:events";
-import { createServer, type Server } from "node:http";
+import { createServer } from "node:http";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ProxySetup } from "../src/proxy/State.ts";

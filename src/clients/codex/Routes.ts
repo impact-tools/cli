@@ -12,7 +12,7 @@ export const CODEX_ROUTES: readonly string[] = [
 ];
 
 /** Impact's MCP servers (`impact mcp enable`), which Codex reaches through the proxy so it never holds the key. */
-export const CODEX_MCP_ROUTES: readonly string[] = MCP_SERVER_IDS.map((server) => MCP_SERVERS[server].path);
+const CODEX_MCP_ROUTES: readonly string[] = MCP_SERVER_IDS.map((server) => MCP_SERVERS[server].path);
 
 /**
  * Impact routes the Codex proxy deliberately refuses, with the reason. A path ending in `/*` closes

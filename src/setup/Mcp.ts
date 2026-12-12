@@ -41,8 +41,6 @@ export const mcpServerNamed = (name: string): McpServer | undefined => {
 /** What the servers do, what they cost and how to add them elsewhere. */
 export const MCP_DOCS_URL = `${APP_ORIGIN}/docs/mcp`;
 
-export const isMcpServer = (name: string): name is McpServer => Object.hasOwn(MCP_SERVERS, name);
-
 const and = new Intl.ListFormat("en-GB", { type: "conjunction" });
 const or = new Intl.ListFormat("en-GB", { type: "disjunction" });
 
