@@ -2,6 +2,7 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import { expect, it } from "vitest";
 
+import { CLI_VERSION, VERSION_HEADER } from "../src/api/Http.ts";
 import { CursorAccount } from "../src/clients/cursor/Account.ts";
 import { COMMIT_MODELS, createCursorNative } from "../src/clients/cursor/Native.ts";
 import { CursorWire, decodeFrames, endFrame, frame } from "../src/clients/cursor/Wire.ts";
@@ -11,6 +12,7 @@ async function setupNative(catalog = modelsPayload) {
   const requests: Array<{ path: string; headers: Record<string, unknown>; body: Buffer }> = [];
   let revoked = false;
   let pending = false;
+  const tabClosed = Promise.withResolvers<void>();
   let proxyAuthenticated = false;
   const upstream = await mockCursorImpact((request, response) => {
     void requestBody(request).then((body) => {
@@ -27,7 +29,9 @@ async function setupNative(catalog = modelsPayload) {
           response.end(sseEvent({ choices: [{ delta: {}, finish_reason: "stop" }] }) + "data: [DONE]\r\n\r\n");
       } else if (request.url?.endsWith("/StreamCpp")) {
         response.writeHead(200, { "content-type": "application/connect+proto" });
-        response.end(Buffer.concat([frame(Buffer.from("tab-bytes")), endFrame()]));
+        response.once("close", () => tabClosed.resolve());
+        response.write(frame(Buffer.from("tab-bytes")));
+        if (!pending) response.end(endFrame());
       } else {
         response.setHeader("content-type", "application/json");
         response.end(JSON.stringify(request.url?.startsWith("/v1/models") ? catalog : accountPayload));
@@ -59,6 +63,7 @@ async function setupNative(catalog = modelsPayload) {
         cookie: "native-secret",
         "proxy-authorization": "Basic local-secret",
         "x-api-key": "native-secret",
+        "x-cursor-team-id": "native-team",
         "x-cursor-client-version": "3.16.17",
         "x-session-id": "tab-session",
       },
@@ -67,6 +72,7 @@ async function setupNative(catalog = modelsPayload) {
   return {
     ...loaded,
     requests,
+    tabClosed: tabClosed.promise,
     wire,
     native,
     call,
@@ -220,14 +226,63 @@ it("passes Tab Connect bytes unchanged while replacing credentials", async () =>
     expect(Buffer.from(await response.arrayBuffer())).toEqual(
       Buffer.concat([frame(Buffer.from("tab-bytes")), endFrame()]),
     );
-    const request = fixture.requests.find((seen) => seen.path.endsWith("/StreamCpp"))!;
+    const forwarded = fixture.requests.filter((seen) => seen.path.endsWith("/StreamCpp"));
+    expect(forwarded).toHaveLength(1);
+    const request = forwarded[0]!;
     expect(request.body).toEqual(bytes);
+    expect(request.headers[VERSION_HEADER]).toBe(CLI_VERSION);
     expect(request.headers.authorization).toBe("Bearer sk-imp-test-private");
     expect(request.headers["connect-protocol-version"]).toBe("1");
     expect(request.headers["x-cursor-client-version"]).toBe("3.16.17");
     expect(request.headers["x-session-id"]).toBe("tab-session");
-    expect(request.headers.cookie).toBeUndefined();
-    expect(request.headers["proxy-authorization"]).toBeUndefined();
+    for (const header of ["cookie", "proxy-authorization", "x-api-key", "x-cursor-team-id"])
+      expect(request.headers[header]).toBeUndefined();
+  } finally {
+    await fixture.close();
+  }
+});
+
+it("streams Tab before the terminal frame and closes the upstream when the editor cancels", async () => {
+  const fixture = await setupNative();
+  try {
+    fixture.pending();
+    const response = await fixture.call(
+      "/aiserver.v1.AiService/StreamCpp",
+      frame(Buffer.from("tab")),
+      "application/connect+proto",
+    );
+    const reader = response.body!.getReader();
+    expect(Buffer.from((await reader.read()).value!)).toEqual(frame(Buffer.from("tab-bytes")));
+    await reader.cancel();
+    await fixture.tabClosed;
+  } finally {
+    await fixture.close();
+  }
+});
+
+it("rejects Tab bodies over 4 MiB without sending them to Impact", async () => {
+  const fixture = await setupNative();
+  try {
+    const response = await fixture.call(
+      "/aiserver.v1.AiService/StreamCpp",
+      Buffer.alloc(4 * 1024 * 1024 + 1),
+      "application/connect+proto",
+    );
+    const frames = await responseFrames(response);
+    expect(JSON.parse(frames.at(-1)!.payload.toString()).error.code).toBe("resource_exhausted");
+    expect(fixture.requests.some((request) => request.path.endsWith("/StreamCpp"))).toBe(false);
+  } finally {
+    await fixture.close();
+  }
+});
+
+it("does not forward arbitrary Impact API routes through the native Cursor handler", async () => {
+  const fixture = await setupNative();
+  try {
+    const before = fixture.requests.length;
+    for (const path of ["/v1/models", "/v1/messages/count_tokens", "/v1/keys/self/revoke"])
+      expect((await fixture.call(path)).status).toBe(501);
+    expect(fixture.requests).toHaveLength(before);
   } finally {
     await fixture.close();
   }

@@ -4,4 +4,8 @@ import { BillingRpcs } from "./Billing.ts";
 import { Authentication } from "./CurrentUser.ts";
 import { ErrorBoundary } from "./Errors.ts";
 
-export class ImpactRpcs extends RpcGroup.make(BillingRpcs[0]).middleware(Authentication).middleware(ErrorBoundary) {}
+const deviceRpcs = BillingRpcs.filter((rpc) => rpc._tag === "ApiKeysCreate");
+
+export class ImpactRpcs extends RpcGroup.make(...deviceRpcs)
+  .middleware(Authentication)
+  .middleware(ErrorBoundary) {}

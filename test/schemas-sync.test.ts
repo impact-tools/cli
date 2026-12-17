@@ -23,6 +23,10 @@ const files = (directory: string): string[] =>
     entry.isDirectory() ? files(join(directory, entry.name)) : [join(directory, entry.name)],
   );
 
+it("exposes only key creation for the CLI's device flow", () => {
+  assert.deepStrictEqual([...ImpactRpcs.requests.keys()], ["ApiKeysCreate"]);
+});
+
 describe("model data", () => {
   it("is not embedded: models, prices and names come from GET /v1/models, so a new model needs no release", () => {
     assert.isFalse(existsSync(join(copies, "Catalog.ts")));

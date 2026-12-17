@@ -188,6 +188,21 @@ it("accepts Cursor HTTP/1 SSE without Host using its trusted CONNECT origin", as
   expect(seen).toEqual(["api2.cursor.sh/agent.v1.AgentService/RunSSE"]);
 });
 
+it("reports invalid and occupied HTTPS proxy ports", async () => {
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const listen = (port: number) => cursorHttpsProxy((_req, res) => res.end(), { port });
+        const invalid = yield* Effect.flip(listen(-1));
+        expect(invalid.message).toBe("Use a proxy port between 0 and 65535.");
+        const active = yield* listen(0);
+        const occupied = yield* Effect.flip(listen(active.port));
+        expect(occupied.message).toBe("Cannot listen on the Cursor HTTPS proxy port.");
+      }),
+    ),
+  );
+});
+
 it("preserves inherited extra CA roots and removes certificate/listeners/active TLS sockets with scope", async () => {
   let certificateFile = "";
   let port = 0;
