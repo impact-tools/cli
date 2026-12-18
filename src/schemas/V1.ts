@@ -99,6 +99,7 @@ const ModelListPricing = Schema.Struct({
   cached_input: Schema.Finite,
   cache_write: Schema.Finite,
   cache_write_1h: Schema.optional(Schema.Finite),
+  long_context: Schema.optional(Schema.Struct({ min_input_tokens: Count, multiplier: Schema.Int })),
   unit: Schema.Literal("usd_per_1m_tokens"),
 });
 
