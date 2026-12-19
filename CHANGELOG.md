@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.17.0](https://github.com/impact-tools/cli/compare/v0.16.2...v0.17.0) (2026-12-19)
+
+
+### Features
+
+* **cli:** copy neatTokenPrice into the public pricing contract ([f53c203](https://github.com/impact-tools/cli/commit/f53c20368c0468b23c4d72a06a795fed70df1d2f))
+* **cli:** read long-context pricing in the model catalog ([4eed61d](https://github.com/impact-tools/cli/commit/4eed61d78a1daf26fd8b78bb396cb0961f4c5757))
+* **cli:** retire the Impact Code daemon command and downloader ([eb80da8](https://github.com/impact-tools/cli/commit/eb80da886d5d9fe748064ff418865d5fba307df7))
+
 ## [0.16.2](https://github.com/impact-tools/cli/compare/v0.16.1...v0.16.2) (2026-12-10)
 
 
