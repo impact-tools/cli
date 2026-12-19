@@ -90,3 +90,10 @@ export const BROWSER_HOLD_MICROS = 50_000 satisfies UsdMicros;
 export const ANTHROPIC_WEB_SEARCH_MICROS = 10_000;
 
 export const usdFromMicros = (micros: UsdMicros) => micros / USD_MICROS;
+
+/**
+ * A tariff price rounded to a clean figure: hundredths from $0.01, thousandths below, so sub-cent
+ * cache reads keep their value instead of jumping to a full cent.
+ */
+export const neatTokenPrice = (price: number): number =>
+  price >= 0.01 ? Math.round(price * 100) / 100 : Math.round(price * 1000) / 1000;
