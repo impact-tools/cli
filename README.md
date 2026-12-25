@@ -67,7 +67,7 @@ Built on [Effect](https://effect.website): argument parsing, HTTP and the scoped
 
 ## Development
 
-This repository builds on its own with Bun 1.4.5:
+This repository builds on its own with Bun 1.5.0:
 
 ```sh
 bun install --frozen-lockfile
@@ -76,6 +76,7 @@ bun run test
 bun run dev login       # any command: bun run dev claude, bun run dev status, …
 bun run build           # dist/impact.js, runs on Node
 bun run build:bin       # dist/impact, a compiled executable
+bun run build:aot       # dist/impact-aot, experimental native build for this host only; not published
 ```
 
 `bun run dev` keeps the caller's working directory and selects `http://impactllm.localhost:4420`; HTTP is accepted only for loopback hosts. These variables matter for development; the user-facing ones are in the [docs](https://impact-relay.com/docs/cli#environment):
