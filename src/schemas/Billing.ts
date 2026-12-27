@@ -148,7 +148,7 @@ export class CreatedApiKey extends Schema.Class<CreatedApiKey>("@impact-llm/sche
 
 /**
  * The API a request came in on, as its log row records it; `gemini` is Google's Gemini API, `sandbox`
- * a code run in Impact Chat's sandbox.
+ * a code run in Impact Chat's sandbox, `transcriptions` and `speech` OpenAI's Audio API.
  */
 export const RequestEndpoint = Schema.Literals([
   "chat",
@@ -160,6 +160,8 @@ export const RequestEndpoint = Schema.Literals([
   "embeddings",
   "gemini",
   "sandbox",
+  "transcriptions",
+  "speech",
 ]);
 export type RequestEndpoint = typeof RequestEndpoint.Type;
 
