@@ -104,6 +104,7 @@ describe("Codex proxy paths", () => {
       "/v1/videos/generations",
       "/v1/videos/41eb9a5f-cbd4-9f21-8d59-79005f1e61b7/content",
       "/v1/embeddings",
+      "/v1/audio/transcriptions",
       "/v1/models/gemini-3.8-flash:generateContent",
     ]) {
       assert.isUndefined(route(`/n${path}`, "/n"), path);
