@@ -1,7 +1,8 @@
 import { Effect, Schema } from "effect";
 import { spawn } from "node:child_process";
 import { closeSync, existsSync, openSync, readFileSync } from "node:fs";
-import { request } from "node:http";
+import { request as httpRequest } from "node:http";
+import { request as httpsRequest } from "node:https";
 import { dirname } from "node:path";
 
 import type { Connection } from "../config/Connection.ts";
@@ -10,36 +11,23 @@ import { loginId } from "../auth/Identity.ts";
 import { configFile } from "../config/Credentials.ts";
 import { CliError } from "../Errors.ts";
 import { selfCommand } from "../process/Self.ts";
-import { requireSetup, type ProxySetup } from "./State.ts";
+import { requireSetup, upgradeProxySetup, type ProxyConfig, type ProxySetup } from "./State.ts";
 
 export const ProxyStatus = Schema.Struct({
   pid: Schema.Int,
   version: Schema.String,
   startedAt: Schema.String,
   port: Schema.Int,
+  /** Older daemons report a separate Codex port. */
   codexPort: Schema.optional(Schema.Int),
   /** Identifies the Impact login the proxy currently reads, without revealing its key. */
   login: Schema.optional(Schema.String),
   baseUrl: Schema.optional(Schema.String),
   account: Schema.optional(Schema.Struct({ id: Schema.String, email: Schema.String })),
-  models: Schema.optional(Schema.Int),
-  cursorVersion: Schema.optional(Schema.String),
 });
 export type ProxyStatus = typeof ProxyStatus.Type;
 
-export const CursorSession = Schema.Struct({
-  account: Schema.Struct({
-    id: Schema.String,
-    email: Schema.String,
-    token: Schema.String,
-    refreshToken: Schema.String,
-  }),
-  modelIds: Schema.Array(Schema.String),
-});
-export type CursorSession = typeof CursorSession.Type;
-
 export const STATUS_PATH = "/impact/status";
-export const SESSION_PATH = "/impact/session";
 export const SHUTDOWN_PATH = "/impact/shutdown";
 
 /**
@@ -57,20 +45,22 @@ export const daemonEnvironment = (source: NodeJS.ProcessEnv = process.env, hasSa
   return environment;
 };
 
-export { loginId };
+export const controlAuthorization = ({ username, password }: ProxyConfig) =>
+  `Basic ${Buffer.from(`${username}:${password}`).toString("base64")}`;
 
 /** The authenticated control request; `undefined` when nothing of ours answers on the port. */
-const get = (setup: ProxySetup, path: string, timeout = 3000, method = "GET") =>
+const get = (setup: ProxySetup, path: string, method = "GET") =>
   new Promise<{ readonly status: number; readonly body: unknown } | undefined>((resolve) => {
-    const { username, password, port } = setup.config;
+    const { config } = setup;
+    const request = config.version === 1 ? httpRequest : httpsRequest;
     const call = request(
       {
         host: "127.0.0.1",
-        port,
+        ...(config.version === 1 ? { port: config.port } : { port: config.codex.port, ca: setup.codex!.ca.toString() }),
         path,
         method,
-        timeout,
-        headers: { "proxy-authorization": `Basic ${Buffer.from(`${username}:${password}`).toString("base64")}` },
+        timeout: 3000,
+        headers: { "proxy-authorization": controlAuthorization(config) },
       },
       (response) => {
         const chunks: Buffer[] = [];
@@ -92,37 +82,16 @@ const get = (setup: ProxySetup, path: string, timeout = 3000, method = "GET") =>
   });
 
 const decodeStatus = Schema.decodeUnknownOption(ProxyStatus);
-const decodeSession = Schema.decodeUnknownOption(CursorSession);
-
-const ErrorBody = Schema.Struct({ error: Schema.String });
-const decodeError = Schema.decodeUnknownOption(ErrorBody);
 
 export const proxyStatus = (setup: ProxySetup) =>
   Effect.promise(async () => {
     const reply = await get(setup, STATUS_PATH);
     const status = reply?.status === 200 ? decodeStatus(reply.body) : undefined;
-    return status?._tag === "Some" ? status.value : undefined;
+    if (status?._tag !== "Some") return undefined;
+    return setup.config.version === 1 ? status.value : { ...status.value, codexPort: status.value.port };
   });
 
-/** The local Cursor sign-in; the proxy loads Cursor support on this first request. */
-export const cursorSession = (setup: ProxySetup) =>
-  Effect.promise(() => get(setup, SESSION_PATH, 60_000)).pipe(
-    Effect.flatMap((reply) => {
-      const session = reply?.status === 200 ? decodeSession(reply.body) : undefined;
-      if (session?._tag === "Some") return Effect.succeed(session.value);
-      const failure = reply ? decodeError(reply.body) : undefined;
-      return Effect.fail(
-        new CliError({
-          message:
-            failure?._tag === "Some"
-              ? failure.value.error
-              : "The Impact proxy did not return a Cursor session. Run impact proxy restart.",
-        }),
-      );
-    }),
-  );
-
-/** The running proxy for `connection`; Cursor launches never start one implicitly. */
+/** Only a running proxy using the same login may serve this launch. */
 export const requireProxy = (connection: Connection) =>
   Effect.gen(function* () {
     const setup = yield* requireSetup;
@@ -136,7 +105,9 @@ export const requireProxy = (connection: Connection) =>
       return yield* new CliError({
         message: "The Impact proxy uses a different Impact login. Restart it from this shell: impact proxy restart.",
       });
-    return { setup, status };
+    if (!setup.codex || status.codexPort !== setup.codex.port)
+      return yield* new CliError({ message: "Restart the proxy to serve Codex. Run impact proxy restart." });
+    return setup.codex;
   });
 
 const waitUntil = async <A>(check: () => Promise<A | undefined>, timeout: number) => {
@@ -161,10 +132,11 @@ const lastError = (path: string) => {
 };
 
 /** Starts `impact proxy run` in the background with its output in the proxy log. */
-export const startProxy = (setup: ProxySetup) =>
+export const startProxy = (existing: ProxySetup) =>
   Effect.gen(function* () {
-    const running = yield* proxyStatus(setup);
+    const running = yield* proxyStatus(existing);
     if (running) return { status: running, started: false };
+    const setup = yield* upgradeProxySetup(existing);
     return yield* Effect.tryPromise({
       try: async () => {
         const log = openSync(setup.paths.log, "w", 0o600);
@@ -211,8 +183,8 @@ export const stopProxy = Effect.fn("stopProxy")(function* (setup: ProxySetup) {
   if (!status) return undefined;
   yield* Effect.tryPromise({
     try: async () => {
-      const reply = await get(setup, SHUTDOWN_PATH, 3000, "POST");
-      if (reply?.status === 404 || reply?.status === 405) {
+      const reply = await get(setup, SHUTDOWN_PATH, "POST");
+      if (setup.config.version === 1 && (reply?.status === 404 || reply?.status === 405)) {
         // Legacy daemons have authenticated status but no shutdown route. Recheck their
         // identity immediately before signaling; never escalate using an advertised PID.
         const current = await Effect.runPromise(proxyStatus(setup));

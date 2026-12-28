@@ -12,10 +12,6 @@ import type { Connection } from "../../config/Connection.ts";
 import { CLI_VERSION, VERSION_HEADER } from "../../api/Http.ts";
 import { CliError } from "../../Errors.ts";
 import { isCodexRoute } from "./Routes.ts";
-import { createProxyCertificate } from "./Tls.ts";
-
-const FORWARDED =
-  /^\/(?:v1\/(?:models|responses(?:\/compact)?)|backend-api\/codex\/(?:models|responses(?:\/compact)?)|api\/codex\/usage)(?:\?|$)/;
 
 export type Route = { readonly reply: unknown } | { readonly forward: string } | undefined;
 
@@ -24,7 +20,7 @@ export function route(url: string, prefix: string, replies: Readonly<Record<stri
   if (!url.startsWith(`${prefix}/`)) return undefined;
   const path = url.slice(prefix.length);
   if (Object.hasOwn(replies, path)) return { reply: replies[path] };
-  return FORWARDED.test(path) || isCodexRoute(path) ? { forward: path } : undefined;
+  return isCodexRoute(path) ? { forward: path } : undefined;
 }
 
 /** ChatGPT account endpoints Codex polls; Impact answers them with the key owner's identity. */
@@ -33,7 +29,7 @@ const accountReplies = (accountId: string, origin: string) => ({
     accounts: [
       {
         id: accountId,
-        name: "Impact LLM",
+        name: "Impact Relay",
         workspace_backend_origin: origin,
         account_routing_override: "NO_CONSTRAINT",
         structure: "personal",
@@ -83,6 +79,8 @@ export interface CodexProxyOptions {
   readonly port?: number;
   /** The secret path every route lives under; random by default. */
   readonly prefix?: string;
+  /** The daemon authenticates its status and shutdown routes separately from Codex. */
+  readonly control?: (request: IncomingMessage, response: ServerResponse) => boolean;
 }
 
 const failure = (error: unknown) =>
@@ -92,7 +90,7 @@ const failure = (error: unknown) =>
  * A loopback boundary keeps native OpenAI credentials away from Impact. `upstream` is resolved for every
  * request, so the proxy follows the current Impact login.
  */
-const makeCodexProxy = Effect.fn("codexProxy")(function* (
+export const codexProxy = Effect.fn("codexProxy")(function* (
   upstream: () => Promise<CodexUpstream>,
   options: CodexProxyOptions,
 ) {
@@ -149,6 +147,7 @@ const makeCodexProxy = Effect.fn("codexProxy")(function* (
   const origin = `https://127.0.0.1:${yield* listen(server, options.port ?? 0)}`;
 
   server.on("request", (request, response) => {
+    if (options.control?.(request, response)) return;
     const url = request.url ?? "";
     // Unknown paths are refused before any login is read.
     if (route(url, prefix, accountReplies("", origin)) === undefined) return response.writeHead(404).end();
@@ -187,21 +186,3 @@ const makeCodexProxy = Effect.fn("codexProxy")(function* (
   });
   return { baseUrl: `${origin}${prefix}` };
 });
-
-/** New shared-daemon API plus the old per-launch form kept for existing CLI integrations. */
-export function codexProxy(
-  connection: Connection,
-  accountId: string,
-): Effect.Effect<{ readonly baseUrl: string; readonly certificateFile: string }, CliError, never>;
-export function codexProxy(
-  upstream: () => Promise<CodexUpstream>,
-  options: CodexProxyOptions,
-): Effect.Effect<{ readonly baseUrl: string }, CliError, never>;
-export function codexProxy(first: Connection | (() => Promise<CodexUpstream>), second: string | CodexProxyOptions) {
-  if (typeof first === "function") return makeCodexProxy(first, second as CodexProxyOptions);
-  return Effect.flatMap(createProxyCertificate(), ({ key, cert, certificateFile }) =>
-    makeCodexProxy(async () => ({ connection: first, accountId: second as string }), { tls: { key, cert } }).pipe(
-      Effect.map((proxy) => ({ ...proxy, certificateFile })),
-    ),
-  );
-}

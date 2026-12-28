@@ -6,19 +6,14 @@ import { createServer } from "node:net";
 import { join } from "node:path";
 
 import { loopbackCertificate } from "../clients/codex/Tls.ts";
-import { certificateSpki, CURSOR_CERTIFICATE_NAMES, type ProxyTls } from "../clients/cursor/HttpsProxy.ts";
 import { configDirectory } from "../config/Credentials.ts";
 import { CliError } from "../Errors.ts";
-import { certificateValidity, issueCertificatePair } from "../tls/Issue.ts";
 
 export const proxyPaths = () => {
   const directory = join(configDirectory(), "proxy");
   return {
     directory,
     config: join(directory, "config.json"),
-    ca: join(directory, "ca.pem"),
-    certificate: join(directory, "proxy.pem"),
-    key: join(directory, "proxy.key"),
     log: join(directory, "proxy.log"),
     codexCa: join(directory, "codex-ca.pem"),
     codexCertificate: join(directory, "codex.pem"),
@@ -27,17 +22,14 @@ export const proxyPaths = () => {
 };
 export type ProxyPaths = ReturnType<typeof proxyPaths>;
 
-const Config = Schema.Struct({
-  version: Schema.Literal(1),
-  port: Schema.Int,
-  username: Schema.String,
-  password: Schema.String,
-  /** Signs local Cursor sessions, so the managed profile stays signed in across proxy restarts. */
-  sessionKey: Schema.String,
-  createdAt: Schema.String,
-  /** Setups created before Codex support lack this until `impact proxy setup` completes them. */
-  codex: Schema.optional(Schema.Struct({ port: Schema.Int, prefix: Schema.String })),
-});
+const Port = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 65_535 }));
+const Endpoint = Schema.Struct({ port: Port, prefix: Schema.String.check(Schema.isPattern(/^\/[a-zA-Z0-9_-]+$/u)) });
+const Credentials = { username: Schema.String, password: Schema.String };
+const Config = Schema.Union([
+  Schema.Struct({ version: Schema.Literal(2), ...Credentials, codex: Endpoint }),
+  // Older daemons have a separate HTTP control port. Keep it until the daemon stops.
+  Schema.Struct({ version: Schema.Literal(1), ...Credentials, port: Port, codex: Schema.optional(Endpoint) }),
+]);
 const readConfig = Schema.decodeUnknownSync(Schema.fromJsonString(Config));
 export type ProxyConfig = typeof Config.Type;
 
@@ -53,9 +45,6 @@ export interface CodexSetup {
 export interface ProxySetup {
   readonly paths: ProxyPaths;
   readonly config: ProxyConfig;
-  readonly tls: ProxyTls;
-  readonly ca: X509Certificate;
-  readonly certificate: X509Certificate;
   readonly codex?: CodexSetup;
 }
 
@@ -79,25 +68,18 @@ const loadPair = async (caPath: string, certificatePath: string, keyPath: string
 const load = async (paths: ProxyPaths): Promise<ProxySetup | undefined> => {
   if (!existsSync(paths.config)) return undefined;
   const config = readConfig(await readFile(paths.config, "utf8"));
-  const cursor = await loadPair(paths.ca, paths.certificate, paths.key);
-  const codex = config.codex && (await loadPair(paths.codexCa, paths.codexCertificate, paths.codexKey));
+  if (!config.codex) return { paths, config };
+  const { ca, certificate, key, cert } = await loadPair(paths.codexCa, paths.codexCertificate, paths.codexKey);
   return {
     paths,
     config,
-    tls: { key: cursor.key, cert: cursor.cert, spki: certificateSpki(cursor.cert), certificateFile: paths.ca },
-    ca: cursor.ca,
-    certificate: cursor.certificate,
-    ...(config.codex && codex
-      ? {
-          codex: {
-            ...config.codex,
-            baseUrl: `https://127.0.0.1:${config.codex.port}${config.codex.prefix}`,
-            tls: { key: codex.key, cert: codex.cert },
-            ca: codex.ca,
-            certificate: codex.certificate,
-          },
-        }
-      : {}),
+    codex: {
+      ...config.codex,
+      baseUrl: `https://127.0.0.1:${config.codex.port}${config.codex.prefix}`,
+      tls: { key, cert },
+      ca,
+      certificate,
+    },
   };
 };
 
@@ -153,14 +135,11 @@ const writePrivate = async (path: string, text: string) => {
   }
 };
 
-const TEN_YEARS = 10 * 365 * 86400_000;
 /** Below every platform's ephemeral range, so outgoing connections never take the port. */
 const DEFAULT_PORTS = Array.from({ length: 20 }, (_, index) => 17_420 + index);
 
-const freePort = async (requested: number | undefined, taken: readonly number[] = []) => {
-  for (const candidate of requested === undefined
-    ? DEFAULT_PORTS.filter((port) => !taken.includes(port))
-    : [requested]) {
+const freePort = async (requested: number | undefined) => {
+  for (const candidate of requested === undefined ? DEFAULT_PORTS : [requested]) {
     const port = await available(candidate);
     if (port !== undefined) return port;
   }
@@ -172,93 +151,41 @@ const freePort = async (requested: number | undefined, taken: readonly number[] 
   });
 };
 
-/** Codex's loopback endpoint: its own certificate, port and secret path. */
-const writeCodex = async (paths: ProxyPaths, taken: readonly number[]) => {
-  const port = await freePort(undefined, taken);
-  const material = await loopbackCertificate(TEN_YEARS / 86400_000);
+/** Only a fresh setup needs a new CA, server certificate and secret route. */
+const writeCodex = async (paths: ProxyPaths, requestedPort?: number) => {
+  const port = await freePort(requestedPort);
+  const material = await loopbackCertificate(10 * 365);
   await writePrivate(paths.codexKey, material.key);
   await writePrivate(paths.codexCertificate, material.cert);
   await writePrivate(paths.codexCa, material.ca);
   return { port, prefix: `/${randomUUID()}` };
 };
 
-/**
- * Creates the persistent proxy identity: a CA whose private key is discarded after it signs one server
- * certificate for Cursor's hosts, the same for Codex's loopback endpoint, two ports, a proxy login and a
- * session signing key.
- */
-const generate = async (paths: ProxyPaths, requestedPort: number | undefined) => {
-  const port = await freePort(requestedPort);
-  const { ca, leaf } = await issueCertificatePair(
-    certificateValidity(TEN_YEARS / 86400_000),
-    {
-      commonName: `Impact Cursor proxy ${randomUUID()}`,
-      extensions: [
-        { name: "basicConstraints", cA: true, critical: true, pathLenConstraint: 0 },
-        { name: "keyUsage", keyCertSign: true, cRLSign: true, critical: true },
-      ],
-    },
-    {
-      commonName: "api2.cursor.sh",
-      extensions: [
-        { name: "basicConstraints", cA: false },
-        { name: "keyUsage", digitalSignature: true },
-        { name: "extKeyUsage", serverAuth: true },
-        { name: "subjectAltName", altNames: CURSOR_CERTIFICATE_NAMES.map((value) => ({ type: 2 as const, value })) },
-      ],
-    },
-  );
-  await mkdir(paths.directory, { recursive: true, mode: 0o700 });
-  await chmod(paths.directory, 0o700);
-  await writePrivate(paths.key, leaf.private);
-  await writePrivate(paths.certificate, leaf.cert);
-  await writePrivate(paths.ca, ca.cert);
-  const config: ProxyConfig = {
-    version: 1,
-    port,
-    username: randomBytes(18).toString("hex"),
-    password: randomBytes(32).toString("hex"),
-    sessionKey: randomBytes(32).toString("base64url"),
-    createdAt: new Date().toISOString(),
-    codex: await writeCodex(paths, [port]),
-  };
-  // The settings file is written last: it marks a complete setup.
-  await writePrivate(paths.config, `${JSON.stringify(config, null, 2)}\n`);
-  const setup = await load(paths);
-  if (!setup) throw new Error("The proxy setup was not saved.");
-  return setup;
-};
-
-/** Adds what a setup from an earlier version lacks; the Cursor certificate and login stay unchanged. */
-const complete = async (setup: ProxySetup) => {
-  if (setup.codex) return setup;
-  const config: ProxyConfig = {
-    ...setup.config,
-    codex: setup.config.codex ?? (await writeCodex(setup.paths, [setup.config.port])),
-  };
-  await writePrivate(setup.paths.config, `${JSON.stringify(config, null, 2)}\n`);
-  const completed = await load(setup.paths);
-  if (!completed) throw new Error("The proxy setup was not saved.");
-  return completed;
-};
-
-export const completeProxySetup = (setup: ProxySetup) =>
+const writeSetup = (paths: ProxyPaths, requestedPort?: number, existing?: typeof Endpoint.Type) =>
   Effect.tryPromise({
-    try: () => complete(setup),
+    try: async () => {
+      await mkdir(paths.directory, { recursive: true, mode: 0o700 });
+      await chmod(paths.directory, 0o700);
+      const config: ProxyConfig = {
+        version: 2,
+        username: randomBytes(18).toString("hex"),
+        password: randomBytes(32).toString("hex"),
+        codex: existing ?? (await writeCodex(paths, requestedPort)),
+      };
+      // The settings file is written last to mark a complete setup.
+      await writePrivate(paths.config, `${JSON.stringify(config, null, 2)}\n`);
+      const setup = await load(paths);
+      if (!setup?.codex) throw new Error("The proxy setup was not saved.");
+      return setup;
+    },
     catch: (error) =>
       error instanceof CliError
         ? error
-        : new CliError({ message: `Cannot write the Impact proxy files to ${setup.paths.directory}.` }),
+        : new CliError({ message: `Cannot write the Impact proxy files to ${paths.directory}.` }),
   });
 
-export const createProxySetup = (port?: number) =>
-  Effect.suspend(() => {
-    const paths = proxyPaths();
-    return Effect.tryPromise({
-      try: () => generate(paths, port),
-      catch: (error) =>
-        error instanceof CliError
-          ? error
-          : new CliError({ message: `Cannot write the Impact proxy files to ${paths.directory}.` }),
-    });
-  });
+export const createProxySetup = (port?: number) => Effect.suspend(() => writeSetup(proxyPaths(), port));
+
+/** After stopping an older daemon, keep Codex's URL and TLS identity and replace its control credentials. */
+export const upgradeProxySetup = (setup: ProxySetup) =>
+  setup.config.version === 1 ? writeSetup(setup.paths, undefined, setup.config.codex) : Effect.succeed(setup);

@@ -1,7 +1,7 @@
-<p align="center"><strong>Impact CLI</strong> runs Claude Code, Codex, Cursor, Kilo Code and OpenCode through <a href="https://impact-relay.com">Impact Relay</a>.</p>
+<p align="center"><strong>Impact CLI</strong> runs Claude Code, Codex, Kilo Code and OpenCode through <a href="https://impact-relay.com">Impact Relay</a>.</p>
 
 <p align="center">
-  <a href="https://impact-relay.com/docs/cli"><img src="media/cli.png" alt="Impact CLI terminal showing four client commands" width="100%"></a>
+  <a href="https://impact-relay.com/docs/cli"><img src="media/cli.png" alt="Impact CLI terminal showing the four client commands" width="100%"></a>
 </p>
 
 ## Quickstart
@@ -14,4 +14,4 @@ impact login
 impact claude
 ```
 
-[Installation](https://impact-relay.com/docs/cli#install) · [Other clients](https://impact-relay.com/docs/cli#launch) · [Proxy setup](https://impact-relay.com/docs/cli#proxy)
+[Installation](https://impact-relay.com/docs/cli#install) · [Other clients](https://impact-relay.com/docs/cli#launch) · [Codex proxy setup](https://impact-relay.com/docs/cli#proxy)

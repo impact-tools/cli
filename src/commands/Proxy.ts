@@ -2,11 +2,10 @@ import { Effect, Option, Stdio } from "effect";
 import { Command, Flag, Prompt } from "effect/cli";
 
 import { version } from "../../package.json";
-import { CURSOR_CERTIFICATE_NAMES } from "../clients/cursor/HttpsProxy.ts";
 import { CliError } from "../Errors.ts";
 import { proxyStatus, startProxy, stopProxy, type ProxyStatus } from "../proxy/Control.ts";
 import { serveProxy } from "../proxy/Daemon.ts";
-import { completeProxySetup, createProxySetup, readProxySetup, requireSetup, type ProxySetup } from "../proxy/State.ts";
+import { createProxySetup, readProxySetup, requireSetup, upgradeProxySetup, type ProxySetup } from "../proxy/State.ts";
 import { Output } from "../ui/Output.ts";
 
 const date = (value: string) => new Date(value).toISOString().slice(0, 10);
@@ -20,52 +19,23 @@ const uptime = (since: string) => {
 
 const setupRows = (setup: ProxySetup): ReadonlyArray<readonly [string, string]> => [
   ["Directory", setup.paths.directory],
-  ["Cursor proxy", `127.0.0.1:${setup.config.port}`],
-  [
-    "Codex endpoint",
-    setup.codex ? `https://127.0.0.1:${setup.codex.port}/… (secret path in config.json)` : "Not set up",
-  ],
-  ["Settings", `${setup.paths.config} (owner only: ports, proxy login, Codex path, client session key)`],
-  ["Cursor CA", setup.paths.ca],
-  ["Cursor CA SHA-256", setup.ca.fingerprint256],
-  ["Cursor certificate", `${setup.paths.certificate} · key ${setup.paths.key}`],
-  ["Cursor SPKI pin", `sha256/${setup.tls.spki}`],
-  ["Cursor hosts", `${CURSOR_CERTIFICATE_NAMES.length} names: api2.cursor.sh, *.cursor.sh, *.cursor.com, …`],
-  ...(setup.codex
-    ? ([
-        ["Codex CA", setup.paths.codexCa],
-        ["Codex CA SHA-256", setup.codex.ca.fingerprint256],
-        ["Codex certificate", `${setup.paths.codexCertificate} · key ${setup.paths.codexKey} · 127.0.0.1`],
-      ] as const)
-    : []),
-  ["CA private keys", "Not stored; nothing else can be signed with these CAs"],
-  ["Valid until", date(setup.certificate.validTo)],
+  ["Codex endpoint", `https://127.0.0.1:${setup.codex!.port}/… (secret path in config.json)`],
+  ["Settings", `${setup.paths.config} (owner only)`],
+  ["Codex CA", setup.paths.codexCa],
+  ["Codex CA SHA-256", setup.codex!.ca.fingerprint256],
+  ["Codex certificate", `${setup.paths.codexCertificate} · key ${setup.paths.codexKey} · 127.0.0.1`],
+  ["Valid until", date(setup.codex!.certificate.validTo)],
   ["Log", setup.paths.log],
 ];
 
 const statusRows = (setup: ProxySetup, status: ProxyStatus): ReadonlyArray<readonly [string, string]> => [
   ["State", `Running · PID ${status.pid} · ${uptime(status.startedAt)}`],
-  ["Cursor proxy", `127.0.0.1:${status.port}`],
-  [
-    "Codex endpoint",
-    status.codexPort ? `127.0.0.1:${status.codexPort}` : setup.codex ? "Restart to serve Codex" : "Not set up",
-  ],
+  ["Codex endpoint", status.codexPort ? `127.0.0.1:${status.codexPort}` : "Run impact proxy restart to serve Codex"],
   ["Account", status.account?.email ?? (status.login ? "Not loaded yet" : "Not signed in · impact login")],
   ...(status.baseUrl ? [["Endpoint", status.baseUrl] as const] : []),
-  ...(status.models !== undefined ? [["Cursor models", String(status.models)] as const] : []),
-  ...(status.cursorVersion ? [["Cursor", status.cursorVersion] as const] : []),
   ["Version", status.version],
   ["Log", setup.paths.log],
 ];
-
-/** Setups from before Codex support gain its endpoint on the next start; nothing else changes. */
-const completed = (setup: ProxySetup) =>
-  Effect.gen(function* () {
-    if (setup.codex) return setup;
-    const next = yield* completeProxySetup(setup);
-    yield* (yield* Output).notice("primary", "Added the Codex certificate and endpoint to the proxy setup.");
-    return next;
-  });
 
 /** Offers to start the proxy after setup; never asks without an interactive terminal. */
 const offerStart = (setup: ProxySetup) =>
@@ -74,7 +44,7 @@ const offerStart = (setup: ProxySetup) =>
     const stdio = yield* Stdio.Stdio;
     if ((yield* proxyStatus(setup)) !== undefined) return;
     if (!(yield* stdio.stdinIsTerminal) || !process.stdout.isTTY)
-      return yield* output.line("Next: impact proxy start, then impact cursor . or impact codex");
+      return yield* output.line("Next: impact proxy start, then impact codex");
     const start = yield* Prompt.Confirm({ message: "Start the proxy now?", initial: false }).pipe(
       Effect.catchTag("QuitError", () => Effect.succeed(false)),
     );
@@ -102,7 +72,7 @@ const showStatus = Effect.fn(function* () {
   if (!status) {
     yield* output.notice("warning", "Stopped. Start it with impact proxy start.");
     return yield* output.rows([
-      ["Proxy", `127.0.0.1:${setup.config.port}`],
+      ["Codex endpoint", setup.codex ? `127.0.0.1:${setup.codex.port}` : "Added on next start"],
       ["Log", setup.paths.log],
     ]);
   }
@@ -113,10 +83,10 @@ const showStatus = Effect.fn(function* () {
 const setup = Command.make(
   "setup",
   {
-    port: Flag.Int("port").pipe(Flag.optional, Flag.withDescription("Loopback port; an available one by default")),
+    port: Flag.Int("port").pipe(Flag.optional, Flag.withDescription("Codex loopback port (automatic by default)")),
     force: Flag.Boolean("force").pipe(
       Flag.withDefault(false),
-      Flag.withDescription("Replace the certificates, ports and proxy login"),
+      Flag.withDescription("Replace the Codex certificate and proxy settings"),
     ),
   },
   Effect.fn(function* ({ port, force }) {
@@ -129,29 +99,26 @@ const setup = Command.make(
       Effect.catchTag("CliError", (error) => (force ? Effect.void : Effect.fail(error))),
     );
     if (existing && !force) {
-      const setup = yield* completed(existing);
-      if (setup === existing)
-        yield* output.notice("primary", "Already set up. Use --force to create new certificates, ports and login.");
-      else if (yield* proxyStatus(setup))
-        yield* output.notice("warning", "Run impact proxy restart to load the added client support.");
+      if (existing.config.version === 1 && (yield* proxyStatus(existing)))
+        return yield* output.notice("warning", "Run impact proxy restart to upgrade the running proxy.");
+      const setup = yield* upgradeProxySetup(existing);
+      yield* output.notice(
+        "primary",
+        setup === existing ? "Already set up. Use --force to replace the setup." : "Updated the proxy setup.",
+      );
       yield* output.rows(setupRows(setup));
       return yield* offerStart(setup);
     }
     if (existing && (yield* proxyStatus(existing)))
       return yield* new CliError({ message: "Stop the proxy before replacing its setup: impact proxy stop." });
     const created = yield* createProxySetup(requested);
-    yield* output.notice(
-      "success",
-      existing ? "Replaced the proxy setup. Reopen Impact desktop clients." : "Created the proxy setup.",
-    );
+    yield* output.notice("success", existing ? "Replaced the proxy setup. Reopen Codex." : "Created the proxy setup.");
     yield* output.rows(setupRows(created));
-    yield* output.line(
-      "Cursor trusts its CA through NODE_EXTRA_CA_CERTS and the SPKI pin. Codex uses CODEX_CA_CERTIFICATE. System trust is unchanged.",
-    );
+    yield* output.line("Codex uses this CA through CODEX_CA_CERTIFICATE. System trust is unchanged.");
     yield* offerStart(created);
   }),
 ).pipe(
-  Command.withDescription("Create the proxy certificates, ports and login, or add what an older setup lacks"),
+  Command.withDescription("Create the Codex proxy certificate and settings"),
   Command.withShortDescription("Create certificates and settings"),
 );
 
@@ -161,7 +128,7 @@ const start = Command.make(
   Effect.fn(function* () {
     const output = yield* Output;
     yield* output.start("Start the Impact proxy");
-    const setup = yield* completed(yield* requireSetup);
+    const setup = yield* requireSetup;
     const { status, started } = yield* startProxy(setup);
     yield* output.notice(started ? "success" : "primary", started ? "Started in the background." : "Already running.");
     yield* output.rows(statusRows(setup, status));
@@ -182,7 +149,7 @@ const stop = Command.make(
     const stopped = yield* stopProxy(setup);
     yield* output.notice(
       stopped ? "success" : "primary",
-      stopped ? `Stopped PID ${stopped.pid}. Open clients lose AI until it starts again.` : "Not running.",
+      stopped ? `Stopped PID ${stopped.pid}. Codex can reconnect when the proxy starts again.` : "Not running.",
     );
   }),
 ).pipe(Command.withDescription("Stop the background proxy"), Command.withShortDescription("Stop"));
@@ -193,16 +160,13 @@ const restart = Command.make(
   Effect.fn(function* () {
     const output = yield* Output;
     yield* output.start("Restart the Impact proxy");
-    const setup = yield* completed(yield* requireSetup);
+    const setup = yield* requireSetup;
     yield* stopProxy(setup);
     const { status } = yield* startProxy(setup);
-    yield* output.notice("success", "Restarted. Clients reconnect on their next request.");
+    yield* output.notice("success", "Restarted. Codex reconnects on its next request.");
     yield* output.rows(statusRows(setup, status));
   }),
-).pipe(
-  Command.withDescription("Restart the proxy, for example after the model catalog changes"),
-  Command.withShortDescription("Restart"),
-);
+).pipe(Command.withDescription("Restart the Codex proxy"), Command.withShortDescription("Restart"));
 
 const status = Command.make("status", {}, showStatus).pipe(
   Command.withDescription("Show whether the proxy runs and what it serves"),
@@ -216,6 +180,6 @@ const run = Command.make("run", {}, serveProxy).pipe(
 
 export const proxy = Command.make("proxy", {}, showStatus).pipe(
   Command.withSubcommands([setup, start, stop, restart, status, run]),
-  Command.withDescription("Background proxy that connects Cursor and Codex to Impact"),
-  Command.withShortDescription("Background proxy for coding clients"),
+  Command.withDescription("Background proxy that connects Codex to Impact"),
+  Command.withShortDescription("Background proxy for Codex"),
 );

@@ -17,11 +17,7 @@ import { codexCaBundle } from "./Tls.ts";
 
 /** Runs Codex against the background proxy's loopback endpoint; Codex never sees the Impact key. */
 export const prepareCodex = Effect.fn("prepareCodex")(function* ({ executable, args, connection }: LaunchOptions) {
-  const { setup, status } = yield* requireProxy(connection);
-  if (!setup.codex)
-    return yield* new CliError({ message: "Add Codex to the proxy: impact proxy setup, then impact proxy restart." });
-  if (status.codexPort !== setup.codex.port)
-    return yield* new CliError({ message: "The running proxy does not serve Codex yet. Run impact proxy restart." });
+  const proxy = yield* requireProxy(connection);
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const probe = resolveCommand(executable, ["--version"]);
   const versionText = yield* spawner
@@ -38,13 +34,13 @@ export const prepareCodex = Effect.fn("prepareCodex")(function* ({ executable, a
       message: requested ? `Model ${requested} is unavailable in Impact.` : "Impact has no enabled models.",
     });
   const account = yield* impactCodexAuth(yield* fetchUsage(connection));
-  const certificateFile = yield* codexCaBundle(setup.codex.ca.toString());
+  const certificateFile = yield* codexCaBundle(proxy.ca.toString());
   const appServer = args[0] === "app-server";
-  const mcp = codexMcpServers(yield* enabledMcpServers, setup.codex.baseUrl);
+  const mcp = codexMcpServers(yield* enabledMcpServers, proxy.baseUrl);
   const profile = yield* configureCodex(
     model.slug,
     catalog,
-    setup.codex.baseUrl,
+    proxy.baseUrl,
     account.directory,
     appServer ? "home" : "profile",
     mcp,

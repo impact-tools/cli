@@ -2,8 +2,8 @@ import type { AddressInfo } from "node:net";
 
 import { execFile, spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, readdir, readFile, realpath, stat, symlink, writeFile } from "node:fs/promises";
-import { createServer, request as httpRequest, type Server } from "node:http";
+import { readdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
+import { createServer, type Server } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { basename, join, relative, resolve } from "node:path";
 import { promisify } from "node:util";
@@ -62,7 +62,6 @@ describe("impact", () => {
     for (const command of [
       "claude",
       "codex",
-      "cursor",
       "kilo",
       "opencode",
       "proxy",
@@ -333,106 +332,14 @@ describe("impact", () => {
     });
   });
 
-  const cursorEnv = (extra: NodeJS.ProcessEnv = {}) => ({
-    IMPACT_CURSOR_BIN: fixture,
-    IMPACT_CURSOR_APP_DIR: resolve("test/fixtures/cursor-app"),
-    ...extra,
-  });
-  /** The detached editor writes its output to the profile log; wait until it has printed its report. */
-  const cursorReport = async (directory: string) => {
-    for (let attempt = 0; attempt < 1200; attempt++) {
-      try {
-        return JSON.parse(await readFile(join(directory, "impact-cursor.log"), "utf8"));
-      } catch {
-        await new Promise((done) => setTimeout(done, 100));
-      }
-    }
-    throw new Error("Cursor did not report.");
-  };
-
-  // GitHub-hosted runners do not provide the Desktop CONNECT/HTTP2 stack this mock exercises.
-  it.skipIf(process.env.CI === "true").each([false, true])(
-    "opens Cursor through the running background proxy (custom profile=%s)",
-    async (custom) => {
-      const directory = join(environment.directory, custom ? "custom-profile" : "cursor/profile");
-      const env = cursorEnv(custom ? { IMPACT_CURSOR_USER_DATA_DIR: directory } : {});
-      const setup = await impact(["proxy", "setup"], env);
-      expect(setup.stdout).toContain(`Cursor CA: ${join(environment.directory, "proxy", "ca.pem")}`);
-      expect(setup.stdout).toContain(`Codex CA: ${join(environment.directory, "proxy", "codex-ca.pem")}`);
-      expect(setup.stdout).toMatch(/Cursor SPKI pin: sha256\/[A-Za-z0-9+/]{43}=/);
-      expect(setup.stdout).toContain("CA private keys: Not stored");
-      // Without a terminal, setup prints the next step instead of asking.
-      expect(setup.stdout).toContain("Next: impact proxy start");
-      expect(setup.stdout).not.toMatch(/[0-9a-f]{64}/);
-      const config = JSON.parse(await readFile(join(environment.directory, "proxy", "config.json"), "utf8"));
-      expect(setup.stdout).not.toContain(config.codex.prefix);
-      for (const name of ["config.json", "proxy.key", "ca.pem", "proxy.pem", "codex.key", "codex-ca.pem", "codex.pem"])
-        expect((await stat(join(environment.directory, "proxy", name))).mode & 0o777).toBe(0o600);
-      try {
-        expect((await impact(["proxy", "start"], env)).stdout).toContain("Started in the background.");
-        // The proxy checks nothing when it starts; only the start summary reads the account name.
-        // Cursor support loads on its first request.
-        expect(requests).toEqual(["/v1/usage"]);
-
-        const result = await impact(["cursor", "--new-window", "a path with spaces"], {
-          ...env,
-          VSCODE_IPC_HOOK_CLI: "existing-cursor-ipc",
-        });
-        expect(result.stdout).toBe("");
-        const body = await cursorReport(directory);
-        expect(body.args).toEqual([
-          "--user-data-dir",
-          directory,
-          "--disable-http2",
-          expect.stringMatching(/^--ignore-certificate-errors-spki-list=[A-Za-z0-9+/]{43}=$/),
-          `--proxy-server=http://127.0.0.1:${config.port}`,
-          "--new-window",
-          "a path with spaces",
-        ]);
-        expect(body.args.join(" ")).not.toContain(key);
-        expect(body.key).toBeUndefined();
-        expect(body.cursorIpc).toBeUndefined();
-        expect(body.cursorModels.models.map((model: { name: string }) => model.name)).toEqual([
-          "claude-sonnet-5-5",
-          "gpt-6.1-sol",
-        ]);
-        expect(body.cursorProfile).toEqual({
-          email: "Impact · ada@example.com",
-          membership: "pro",
-          tokenIsImpactKey: false,
-        });
-        expect(body.cursorCertificate).toBe(join(environment.directory, "proxy", "ca.pem"));
-        expect(new URL(body.cursorProxy).port).toBe(String(config.port));
-        // The launch has handed the profile to the editor; no Impact process keeps it locked.
-        await expect(stat(join(directory, ".impact-launch-lock"))).rejects.toMatchObject({ code: "ENOENT" });
-        expect(requests.sort()).toEqual(["/v1/models", "/v1/models", "/v1/usage", "/v1/usage"]);
-        const status = await impact(["proxy", "status"], env);
-        expect(status.stdout).toContain("Account: ada@example.com");
-        expect(status.stdout).toContain(`Cursor proxy: 127.0.0.1:${config.port}`);
-        expect(status.stdout).toContain("Cursor models: 2");
-        await expect(
-          impact(["cursor", "."], { ...env, IMPACT_API_KEY: `sk-imp-${"B".repeat(43)}` }),
-        ).rejects.toMatchObject({
-          code: 1,
-          stderr: "The Impact proxy uses a different Impact login. Restart it from this shell: impact proxy restart.\n",
-        });
-      } finally {
-        await impact(["proxy", "stop"], env);
-      }
-      await expect(impact(["cursor", "."], env)).rejects.toMatchObject({
-        code: 1,
-        stderr: "The Impact proxy is not running. Start it with impact proxy start.\n",
-      });
-    },
-    120_000,
-  );
-
-  it("requires the proxy setup before opening Cursor", async () => {
-    await expect(impact(["cursor", "."], cursorEnv())).rejects.toMatchObject({
-      code: 1,
-      stderr: "The Impact proxy is not set up. Run impact proxy setup, then impact proxy start.\n",
-    });
-    expect((await impact(["proxy"], cursorEnv())).stdout).toBe("Not set up. Run impact proxy setup.\n");
+  it("sets up the Codex loopback endpoint with private files", async () => {
+    expect((await impact(["proxy"])).stdout).toBe("Not set up. Run impact proxy setup.\n");
+    const directory = join(environment.directory, "proxy");
+    const setup = await impact(["proxy", "setup"]);
+    expect(setup.stdout).toContain(`Codex CA: ${join(directory, "codex-ca.pem")}`);
+    expect(setup.stdout).toContain("Next: impact proxy start");
+    const files = ["codex-ca.pem", "codex.key", "codex.pem", "config.json"];
+    for (const name of files) expect((await stat(join(directory, name))).mode & 0o777).toBe(0o600);
     expect(requests).toEqual([]);
   });
 
@@ -445,12 +352,14 @@ describe("impact", () => {
     let stopped = false;
     try {
       expect((await impact(["proxy", "status"], env)).stdout).toContain("State: Running · PID");
+      const ca = await readFile(join(environment.directory, "proxy", "codex-ca.pem"));
       const shutdown = (authorization?: string) =>
         new Promise<number>((resolve, reject) => {
-          const request = httpRequest(
+          const request = httpsRequest(
             {
               host: "127.0.0.1",
-              port: config.port,
+              port: config.codex.port,
+              ca,
               path: "/impact/shutdown",
               method: "POST",
               ...(authorization ? { headers: { "proxy-authorization": authorization } } : {}),
@@ -481,25 +390,6 @@ describe("impact", () => {
     }
     expect((await impact(["proxy", "status"], env)).stdout).toContain("Stopped.");
   }, 60_000);
-
-  it("passes Cursor help through offline and rejects flags that bypass its managed connection", async () => {
-    const result = await impact(["cursor", "--help"], { IMPACT_API_KEY: "", IMPACT_CURSOR_BIN: fixture });
-    expect(JSON.parse(result.stdout).args).toEqual(["--help"]);
-    expect(requests).toEqual([]);
-    await expect(impact(["cursor", "--reuse-window"], { IMPACT_CURSOR_BIN: fixture })).rejects.toMatchObject({
-      code: 1,
-      stderr: "Impact supplies Cursor's backend and profile. Use IMPACT_CURSOR_USER_DATA_DIR to select a profile.\n",
-    });
-    const remote = join(environment.directory, ".cursor-server", "bin", "cursor");
-    await mkdir(join(remote, ".."), { recursive: true });
-    await symlink(fixture, remote);
-    await expect(impact(["cursor", "."], { IMPACT_CURSOR_BIN: remote })).rejects.toMatchObject({
-      code: 1,
-      stderr:
-        "Run impact cursor on the computer with Cursor Desktop installed; the remote CLI cannot configure Desktop Tab.\n",
-    });
-    expect(requests).toEqual([]);
-  });
 
   it("launches Kilo through Impact with its full model catalog and preserves client arguments and settings", async () => {
     const original = '// User Kilo settings\n{"mcp":{"example":{"type":"local","command":["server"]}}}\n';

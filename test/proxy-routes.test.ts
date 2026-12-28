@@ -1,11 +1,9 @@
 import type { AddressInfo } from "node:net";
 
-import { NodeServices } from "@effect/platform-node";
 import { assert, describe, expect, it } from "@effect/vitest";
 import { Effect, Redacted } from "effect";
 import { once } from "node:events";
 import { existsSync, readFileSync } from "node:fs";
-import { readFile } from "node:fs/promises";
 import { createServer, type IncomingHttpHeaders } from "node:http";
 import { request } from "node:https";
 import { join } from "node:path";
@@ -13,6 +11,7 @@ import { join } from "node:path";
 import { CLI_VERSION, VERSION_HEADER } from "../src/api/Http.ts";
 import { codexProxy, route } from "../src/clients/codex/Proxy.ts";
 import { CLOSED_CODEX_ROUTES, CODEX_ROUTES } from "../src/clients/codex/Routes.ts";
+import { loopbackCertificate } from "../src/clients/codex/Tls.ts";
 
 const server = join(import.meta.dirname, "../../packages/server/src/v1");
 const gateway = join(import.meta.dirname, "../../packages/gateway/src/providers/chatgpt/Native.ts");
@@ -139,14 +138,16 @@ describe("proxied requests", () => {
     Effect.gen(function* () {
       const impact = yield* Effect.promise(upstream);
       yield* Effect.addFinalizer(() => Effect.sync(impact.close));
-      const proxy = yield* codexProxy(connection(impact.baseUrl), "account");
-      const ca = yield* Effect.promise(() => readFile(proxy.certificateFile));
+      const tls = yield* Effect.promise(() => loopbackCertificate(1));
+      const proxy = yield* codexProxy(async () => ({ connection: connection(impact.baseUrl), accountId: "account" }), {
+        tls,
+      });
       const status = yield* Effect.promise(
         () =>
           new Promise<number>((resolve, reject) => {
             const req = request(
               `${proxy.baseUrl}/v1/images/generations`,
-              { method: "POST", ca, headers: { "user-agent": "codex-tui/0.160.0" } },
+              { method: "POST", ca: tls.ca, headers: { "user-agent": "codex-tui/0.160.0" } },
               (res) => {
                 res.resume();
                 resolve(res.statusCode!);
@@ -160,6 +161,6 @@ describe("proxied requests", () => {
       expect(impact.seen).toHaveLength(1);
       expect(impact.seen[0]![VERSION_HEADER]).toBe(CLI_VERSION);
       expect(impact.seen[0]!["user-agent"]).toBe("codex-tui/0.160.0");
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.scoped),
   );
 });

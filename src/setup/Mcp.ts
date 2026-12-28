@@ -74,13 +74,7 @@ export const codexMcpServers = (servers: readonly McpServer[], proxyUrl: string)
   byName(servers, (server) => ({ url: mcpUrl(server, proxyUrl) }));
 
 /** The tools whose MCP setup the docs show; any other tool takes the URL and the header. */
-export const MCP_TOOLS = [
-  "claude-code",
-  "codex",
-  "cursor",
-  "opencode",
-  "other",
-] as const satisfies readonly SetupTool[];
+export const MCP_TOOLS = ["claude-code", "codex", "opencode", "other"] as const satisfies readonly SetupTool[];
 
 export type McpTool = (typeof MCP_TOOLS)[number];
 
@@ -118,20 +112,6 @@ export function mcpSteps(tool: McpTool, servers: readonly McpServer[], options: 
           homeFile(options.platform, ".codex", "config.toml"),
         ),
         commandStep("key", options.platform, exportLines(options.platform, { IMPACT_API_KEY: options.apiKey })),
-      ];
-    case "cursor":
-      return [
-        codeStep(
-          "settings",
-          "json",
-          jsonCode({
-            mcpServers: byName(servers, (server) => ({
-              url: mcpUrl(server, origin),
-              headers: { Authorization: header(options.apiKey) },
-            })),
-          }),
-          homeFile(options.platform, ".cursor", "mcp.json"),
-        ),
       ];
     case "opencode":
       return [

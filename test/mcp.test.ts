@@ -43,12 +43,12 @@ describe("MCP settings", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.effect("keep X Search settings and ignore retired servers", () =>
+  it.effect("resolve the X Search alias in saved settings and IMPACT_MCP", () =>
     Effect.gen(function* () {
       yield* Effect.promise(() =>
         writeFile(
           join(environment.directory, "mcp.json"),
-          JSON.stringify({ enabled: ["research", "context7"], dismissed: ["x-search"] }),
+          JSON.stringify({ enabled: ["context7"], dismissed: ["x-search"] }),
         ),
       );
       assert.deepStrictEqual(yield* readMcpSettings, { enabled: ["context7"], dismissed: ["search"] });
@@ -145,8 +145,8 @@ describe("impact mcp", () => {
     assert.include(listed.stdout, "context7: on");
     assert.include(listed.stdout, "firecrawl: off");
     assert.include(listed.stdout, "search: on");
-    const error = await impact(["mcp", "enable", "research"]).catch((failure: { stderr: string }) => failure);
-    assert.include("stderr" in error ? error.stderr : "", "Unknown MCP server research.");
+    const error = await impact(["mcp", "enable", "nope"]).catch((failure: { stderr: string }) => failure);
+    assert.include("stderr" in error ? error.stderr : "", "Unknown MCP server nope.");
     await impact(["mcp", "disable", "context7", "search"]);
     assert.include((await impact(["mcp", "list"])).stdout, "context7: off");
     assert.include((await impact(["mcp", "enable", "firecrawl"])).stdout, "add it from the next launch");

@@ -24,8 +24,6 @@ const setupFor = (port: number) =>
       port,
       username: "legacy-user",
       password: "legacy-password",
-      sessionKey: "legacy-session",
-      createdAt: "2026-10-09T00:00:00.000Z",
     },
   }) as ProxySetup;
 
@@ -66,11 +64,11 @@ it("does not pass invocation credentials into the background daemon", () => {
     IMPACT_API_KEY: "old-key",
     IMPACT_BASE_URL: "https://old.example",
     IMPACT_LAUNCH_CWD: "/tmp/workspace",
-    IMPACT_CURSOR_BIN: "/Applications/Cursor.app",
+    IMPACT_CODEX_BIN: "/usr/bin/codex",
   };
   expect(daemonEnvironment(source)).toEqual({
     PATH: "/bin",
-    IMPACT_CURSOR_BIN: "/Applications/Cursor.app",
+    IMPACT_CODEX_BIN: "/usr/bin/codex",
   });
   expect(daemonEnvironment(source, false)).toMatchObject({
     IMPACT_API_KEY: "old-key",
@@ -81,7 +79,7 @@ it("does not pass invocation credentials into the background daemon", () => {
     IMPACT_API_KEY: "old-key",
     IMPACT_BASE_URL: "https://old.example",
     IMPACT_LAUNCH_CWD: "/tmp/workspace",
-    IMPACT_CURSOR_BIN: "/Applications/Cursor.app",
+    IMPACT_CODEX_BIN: "/usr/bin/codex",
   });
 });
 

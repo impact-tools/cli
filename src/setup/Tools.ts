@@ -2,7 +2,6 @@ import { hasTools, hasVision, reasons, type SetupModel } from "./Models.ts";
 import { continued, exportLines, homeFile, quote } from "./Shell.ts";
 import {
   anthropicUrl,
-  cliSteps,
   codeStep,
   commandStep,
   fieldsStep,
@@ -21,20 +20,6 @@ const startFirst = (options: SetupOptions) => {
   const first = startModel(options);
   return [first, ...options.models.filter((model) => model.id !== first.id)];
 };
-
-export const cursorCliSteps = (options: SetupOptions): SetupStep[] => [
-  ...cliSteps(options, true),
-  commandStep("launch", options.platform, ["impact cursor ."]),
-];
-
-/** Cursor Settings → Models → API Keys: chat and agent only, called from Cursor's servers. */
-export const cursorManualSteps = (options: SetupOptions): SetupStep[] => [
-  fieldsStep([
-    { label: "OpenAI API Key", value: options.apiKey },
-    { label: "Override OpenAI Base URL", value: openAiUrl(options) },
-    { label: "Add model", value: startModel(options).id },
-  ]),
-];
 
 /**
  * ZCode, Z.ai's desktop agent: Settings → Model settings → Add provider → Create custom provider, in the
