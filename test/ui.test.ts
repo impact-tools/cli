@@ -76,7 +76,7 @@ describe("terminal presentation", () => {
     expect(wide).not.toContain("\x1b");
     expect(wide.split("\n").every((line) => width(line) <= 72)).toBe(true);
     const compact = logo({ ...tty, width: 40, color: 0 });
-    expect(compact).toContain("Impact LLM");
+    expect(compact).toContain("Impact CLI");
     expect(compact.split("\n").every((line) => width(line) <= 40)).toBe(true);
     const ascii = logo({ ...tty, unicode: false, color: 0 });
     expect(ascii).toMatch(/^[\x20-\x7e\n]*$/);
@@ -87,11 +87,11 @@ describe("terminal presentation", () => {
     expect(first.banner(true)).toContain("███");
     expect(first.banner()).toBe("");
     expect(first.error("No key.")).toBe("No key.");
-    expect(makeOutput(tty, tty).banner()).toContain("Impact LLM");
+    expect(makeOutput(tty, tty).banner()).toContain("Impact CLI");
     const mixed = makeOutput(plain, tty);
     expect(mixed.banner()).toBe("");
     expect(mixed.error("No key.")).toContain("\x1b");
-    expect(mixed.error("No key.")).not.toContain("Impact LLM");
+    expect(mixed.error("No key.")).not.toContain("Impact CLI");
   });
 });
 

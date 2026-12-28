@@ -35,7 +35,7 @@ const signIn = (output: Presentation): string => {
 
 export const welcome = (command: Command.Any, output: Presentation, account: WelcomeAccount): string => {
   const caps = output.stdout;
-  const sections = [output.banner(true) || "Impact LLM"];
+  const sections = [output.banner(true) || "Impact CLI"];
   if (account.state === "guest") {
     sections.push(signIn(output));
   } else {

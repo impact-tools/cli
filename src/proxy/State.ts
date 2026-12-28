@@ -5,7 +5,6 @@ import { chmod, mkdir, readFile, rename, unlink, writeFile } from "node:fs/promi
 import { createServer } from "node:net";
 import { join } from "node:path";
 
-import { ideCertificate } from "../clients/antigravity/Tls.ts";
 import { loopbackCertificate } from "../clients/codex/Tls.ts";
 import { certificateSpki, CURSOR_CERTIFICATE_NAMES, type ProxyTls } from "../clients/cursor/HttpsProxy.ts";
 import { configDirectory } from "../config/Credentials.ts";
@@ -24,9 +23,6 @@ export const proxyPaths = () => {
     codexCa: join(directory, "codex-ca.pem"),
     codexCertificate: join(directory, "codex.pem"),
     codexKey: join(directory, "codex.key"),
-    antigravityCa: join(directory, "antigravity-ca.pem"),
-    antigravityCertificate: join(directory, "antigravity.pem"),
-    antigravityKey: join(directory, "antigravity.key"),
   };
 };
 export type ProxyPaths = ReturnType<typeof proxyPaths>;
@@ -41,7 +37,6 @@ const Config = Schema.Struct({
   createdAt: Schema.String,
   /** Setups created before Codex support lack this until `impact proxy setup` completes them. */
   codex: Schema.optional(Schema.Struct({ port: Schema.Int, prefix: Schema.String })),
-  antigravityIde: Schema.optional(Schema.Literal(true)),
 });
 const readConfig = Schema.decodeUnknownSync(Schema.fromJsonString(Config));
 export type ProxyConfig = typeof Config.Type;
@@ -62,11 +57,6 @@ export interface ProxySetup {
   readonly ca: X509Certificate;
   readonly certificate: X509Certificate;
   readonly codex?: CodexSetup;
-  readonly antigravityIde?: {
-    readonly tls: ProxyTls;
-    readonly ca: X509Certificate;
-    readonly certificate: X509Certificate;
-  };
 }
 
 const der = (key: ReturnType<typeof createPublicKey>) => key.export({ type: "spki", format: "der" });
@@ -91,28 +81,12 @@ const load = async (paths: ProxyPaths): Promise<ProxySetup | undefined> => {
   const config = readConfig(await readFile(paths.config, "utf8"));
   const cursor = await loadPair(paths.ca, paths.certificate, paths.key);
   const codex = config.codex && (await loadPair(paths.codexCa, paths.codexCertificate, paths.codexKey));
-  const ide =
-    config.antigravityIde && (await loadPair(paths.antigravityCa, paths.antigravityCertificate, paths.antigravityKey));
   return {
     paths,
     config,
     tls: { key: cursor.key, cert: cursor.cert, spki: certificateSpki(cursor.cert), certificateFile: paths.ca },
     ca: cursor.ca,
     certificate: cursor.certificate,
-    ...(ide
-      ? {
-          antigravityIde: {
-            ca: ide.ca,
-            certificate: ide.certificate,
-            tls: {
-              key: ide.key,
-              cert: ide.cert,
-              spki: certificateSpki(ide.cert),
-              certificateFile: paths.antigravityCa,
-            },
-          },
-        }
-      : {}),
     ...(config.codex && codex
       ? {
           codex: {
@@ -208,14 +182,6 @@ const writeCodex = async (paths: ProxyPaths, taken: readonly number[]) => {
   return { port, prefix: `/${randomUUID()}` };
 };
 
-const writeIde = async (paths: ProxyPaths) => {
-  const material = await ideCertificate(TEN_YEARS / 86400_000);
-  await writePrivate(paths.antigravityKey, material.key);
-  await writePrivate(paths.antigravityCertificate, material.cert);
-  await writePrivate(paths.antigravityCa, material.ca);
-  return true as const;
-};
-
 /**
  * Creates the persistent proxy identity: a CA whose private key is discarded after it signs one server
  * certificate for Cursor's hosts, the same for Codex's loopback endpoint, two ports, a proxy login and a
@@ -255,7 +221,6 @@ const generate = async (paths: ProxyPaths, requestedPort: number | undefined) =>
     sessionKey: randomBytes(32).toString("base64url"),
     createdAt: new Date().toISOString(),
     codex: await writeCodex(paths, [port]),
-    antigravityIde: await writeIde(paths),
   };
   // The settings file is written last: it marks a complete setup.
   await writePrivate(paths.config, `${JSON.stringify(config, null, 2)}\n`);
@@ -266,11 +231,10 @@ const generate = async (paths: ProxyPaths, requestedPort: number | undefined) =>
 
 /** Adds what a setup from an earlier version lacks; the Cursor certificate and login stay unchanged. */
 const complete = async (setup: ProxySetup) => {
-  if (setup.codex && setup.antigravityIde) return setup;
+  if (setup.codex) return setup;
   const config: ProxyConfig = {
     ...setup.config,
     codex: setup.config.codex ?? (await writeCodex(setup.paths, [setup.config.port])),
-    antigravityIde: setup.config.antigravityIde ?? (await writeIde(setup.paths)),
   };
   await writePrivate(setup.paths.config, `${JSON.stringify(config, null, 2)}\n`);
   const completed = await load(setup.paths);

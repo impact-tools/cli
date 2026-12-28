@@ -2,7 +2,7 @@ import type { AddressInfo } from "node:net";
 
 import { execFile, spawn } from "node:child_process";
 import { once } from "node:events";
-import { chmod, copyFile, mkdir, readdir, readFile, realpath, stat, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, realpath, stat, symlink, writeFile } from "node:fs/promises";
 import { createServer, request as httpRequest, type Server } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { basename, join, relative, resolve } from "node:path";
@@ -85,7 +85,7 @@ describe("impact", () => {
     expect(result.stdout).toContain("$14.845 USD");
     expect(result.stdout).not.toContain("Sign in to continue");
     expect(result.stdout).not.toContain("impact login");
-    expect(result.stdout).not.toContain("Coding clients through Impact LLM");
+    expect(result.stdout).not.toContain("Coding clients through Impact Relay");
     expect(result.stdout.indexOf("ada@example.com")).toBeLessThan(result.stdout.indexOf("Start a client"));
     expect(result.stdout.indexOf("$14.845 USD")).toBeLessThan(result.stdout.indexOf("Start a client"));
     for (const group of ["Start a client", "Account", "Diagnostics"]) expect(result.stdout).toContain(group);
@@ -138,7 +138,7 @@ describe("impact", () => {
     expect(result.stdout.startsWith("###-begin-impact-completions-###\n")).toBe(true);
     expect(result.stdout).toContain("complete -F _impact impact\n");
     expect(result.stdout.trimEnd().endsWith("###-end-impact-completions-###")).toBe(true);
-    expect(result.stdout).not.toContain("Impact LLM");
+    expect(result.stdout).not.toContain("Impact CLI");
     expect(result.stdout).not.toContain("\u001b");
     expect(result.stderr).toBe("");
   });
@@ -682,196 +682,6 @@ describe("impact", () => {
       await impact(["proxy", "stop"]);
     }
   });
-
-  it("launches stock Antigravity through the shared daemon and restores its runtime after restart", async () => {
-    const app = join(environment.directory, "Antigravity");
-    const resources = join(app, "resources");
-    await mkdir(join(resources, "bin"), { recursive: true });
-    const executable = join(app, "antigravity");
-    const languageServer = join(resources, "bin", "language_server");
-    await copyFile(resolve("test/fixtures/antigravity-desktop.mjs"), executable);
-    await copyFile(resolve("test/fixtures/antigravity-language-server.mjs"), languageServer);
-    await chmod(executable, 0o700);
-    await chmod(languageServer, 0o700);
-    const pkg = Buffer.from(JSON.stringify({ version: "2.21.1" }));
-    const header = Buffer.from(JSON.stringify({ files: { "package.json": { offset: "0", size: pkg.length } } }));
-    const prefix = Buffer.alloc(16);
-    prefix.writeUInt32LE(header.length + 8, 4);
-    prefix.writeUInt32LE(header.length, 12);
-    const archive = Buffer.concat([prefix, header, pkg]);
-    await writeFile(join(resources, "app.asar"), archive);
-    const profile = join(environment.directory, "original-profile");
-    await mkdir(profile);
-    await writeFile(join(profile, "settings.json"), '{"theme":"original"}');
-    const env = { IMPACT_ANTIGRAVITY_BIN: executable };
-    await expect(impact(["antigravity"], env)).rejects.toMatchObject({
-      code: 1,
-      stderr: expect.stringContaining("impact proxy setup"),
-    });
-    const signedOut = {
-      IMPACT_API_KEY: "",
-      IMPACT_ANTIGRAVITY_BIN: "/missing",
-      IMPACT_CODEX_BIN: "/missing",
-      IMPACT_CURSOR_BIN: "/missing",
-    };
-    await impact(["proxy", "setup"], signedOut);
-    await impact(["proxy", "start"], signedOut);
-    try {
-      expect(requests).toEqual([]);
-      await writeFile(
-        join(environment.directory, "credentials.json"),
-        JSON.stringify({ baseUrl: endpoint, apiKey: key }),
-        { mode: 0o600 },
-      );
-      await impact(["antigravity", `--user-data-dir=${profile}`, "--native-flag"], env);
-      const log = join(environment.directory, "proxy", "antigravity-desktop.log");
-      let desktop: any;
-      await expect
-        .poll(async () => {
-          try {
-            desktop = JSON.parse(await readFile(log, "utf8"));
-            return !!desktop.devUrl;
-          } catch {
-            return false;
-          }
-        })
-        .toBe(true);
-      expect(desktop.args).toEqual([
-        expect.stringMatching(/^--ignore-certificate-errors-spki-list=/),
-        `--user-data-dir=${profile}`,
-        "--native-flag",
-      ]);
-      expect(desktop.impactKey).toBeUndefined();
-      expect(desktop.devUrl).not.toContain(key);
-      expect(await readFile(join(profile, "settings.json"), "utf8")).toBe('{"theme":"original"}');
-      expect(await readdir(profile)).toEqual(["settings.json"]);
-      expect(await readFile(join(resources, "app.asar"))).toEqual(archive);
-      const url = new URL(desktop.devUrl),
-        ca = await readFile(join(environment.directory, "proxy", "codex-ca.pem"));
-      const rpc = (method: string, input: unknown = {}, authorized = true) =>
-        new Promise<Buffer>((done, reject) => {
-          const body = Buffer.from(JSON.stringify(input)),
-            frame = Buffer.alloc(5);
-          frame.writeUInt32BE(body.length, 1);
-          const req = httpsRequest(
-            url.origin + "/exa.language_server_pb.LanguageServerService/" + method,
-            {
-              method: "POST",
-              ca,
-              headers: {
-                "content-type": "application/grpc-web+json",
-                ...(authorized ? { authorization: `Bearer ${url.searchParams.get("token")}` } : {}),
-              },
-            },
-            (res) => {
-              const chunks: Buffer[] = [];
-              res.on("data", (chunk) => chunks.push(chunk));
-              res.on("end", () => done(Buffer.concat(chunks)));
-              res.on("error", reject);
-            },
-          );
-          req.on("error", reject);
-          req.end(Buffer.concat([frame, body]));
-        });
-      const denied = await rpc("GetUserStatus", {}, false);
-      expect(denied[0]).toBe(128);
-      expect(denied.toString()).toContain("grpc-status: 16");
-      const decode = (bytes: Buffer) => JSON.parse(bytes.subarray(5, 5 + bytes.readUInt32BE(1)).toString());
-      const status = decode(await rpc("GetUserStatus"));
-      expect(status.userStatus.name).toBe("preserved");
-      expect(status.userStatus.cascadeModelConfigData.clientModelConfigs.map((m: any) => m.label)).toEqual([
-        "Sonnet 5.5",
-        "GPT 6.1",
-      ]);
-      const selected = status.userStatus.cascadeModelConfigData.clientModelConfigs[1];
-      expect(
-        decode(
-          await rpc("SendUserCascadeMessage", {
-            cascadeConfig: { plannerConfig: { planModel: selected.modelOrAlias.model } },
-          }),
-        ).cascadeConfig.plannerConfig.customModelInfoOverride.modelName,
-      ).toBe("gpt-6.1-sol");
-      expect((await rpc("StartBattleMode")).toString()).toContain("grpc-status: 12");
-      const before = await readFile(join(environment.directory, "proxy", "antigravity.log"), "utf8");
-      expect(before).not.toContain(key);
-      await impact(["proxy", "restart"], signedOut);
-      expect(decode(await rpc("GetUserStatus"))).toEqual(status);
-      const after = await readFile(join(environment.directory, "proxy", "antigravity.log"), "utf8");
-      expect(after.length).toBeGreaterThan(before.length);
-    } finally {
-      await impact(["proxy", "stop"]);
-    }
-  }, 30_000);
-
-  it("launches stock Antigravity IDE with the shared proxy and preserves its profile and installation", async () => {
-    const app = join(environment.directory, "Antigravity IDE");
-    const resources = join(app, "resources", "app");
-    await mkdir(join(resources, "extensions", "antigravity"), { recursive: true });
-    const product = JSON.stringify({ ideVersion: "2.5.5", nameShort: "Antigravity IDE" });
-    await writeFile(join(resources, "product.json"), product);
-    const executable = join(app, "antigravity");
-    await copyFile(resolve("test/fixtures/antigravity-desktop.mjs"), executable);
-    await chmod(executable, 0o700);
-    const profile = join(environment.directory, "original-profile");
-    await mkdir(profile);
-    await writeFile(join(profile, "settings.json"), '{"theme":"original","extensions":"preserved"}');
-    const env = { IMPACT_ANTIGRAVITY_BIN: executable, DEV_URL: "https://unrelated.test", IMPACT_MODEL: "gpt-6.1-sol" };
-    await impact(["proxy", "setup"]);
-    const daemonEnv = { IMPACT_API_KEY: "", IMPACT_ANTIGRAVITY_BIN: "/missing" };
-    await impact(["proxy", "start"], daemonEnv);
-    try {
-      expect(requests).toEqual([]);
-      await writeFile(
-        join(environment.directory, "credentials.json"),
-        JSON.stringify({ baseUrl: endpoint, apiKey: key }),
-        { mode: 0o600 },
-      );
-      await impact(["antigravity", `--user-data-dir=${profile}`, "--native-flag"], env);
-      let desktop: any;
-      await expect
-        .poll(async () => {
-          try {
-            desktop = JSON.parse(await readFile(join(environment.directory, "proxy", "antigravity-ide.log"), "utf8"));
-            return !!desktop.proxy;
-          } catch {
-            return false;
-          }
-        })
-        .toBe(true);
-      expect(desktop.args).toEqual([
-        expect.stringMatching(/^--ignore-certificate-errors-spki-list=/),
-        expect.stringMatching(/^--proxy-server=http:\/\/127\.0\.0\.1:/),
-        expect.stringMatching(/^--refresh-token=/),
-        `--user-data-dir=${profile}`,
-        "--native-flag",
-      ]);
-      expect(desktop.impactKey).toBeUndefined();
-      expect(desktop.devUrl).toBeUndefined();
-      expect(JSON.stringify(desktop)).not.toContain(key);
-      expect(new URL(desktop.proxy).hostname).toBe("127.0.0.1");
-      expect(new URL(desktop.proxy).password).not.toBe("");
-      expect(desktop.nodeCa).toBe(desktop.sslCa);
-      expect(await readFile(desktop.nodeCa, "utf8")).toContain(
-        await readFile(join(environment.directory, "proxy", "antigravity-ca.pem"), "utf8"),
-      );
-      expect(await readFile(join(profile, "settings.json"), "utf8")).toBe(
-        '{"theme":"original","extensions":"preserved"}',
-      );
-      expect(await readdir(profile)).toEqual(["settings.json"]);
-      expect(await readFile(join(resources, "product.json"), "utf8")).toBe(product);
-      const saved = JSON.parse(
-        await readFile(join(environment.directory, "proxy", "antigravity-ide-session.json"), "utf8"),
-      );
-      expect(saved.model).toBe("gpt-6.1-sol");
-      expect(saved.login).toBeTypeOf("string");
-      await expect(impact(["antigravity", "--proxy-server=http://elsewhere"], env)).rejects.toMatchObject({
-        code: 1,
-        stderr: expect.stringContaining("Impact supplies"),
-      });
-    } finally {
-      await impact(["proxy", "stop"], daemonEnv);
-    }
-  }, 30_000);
 
   const runCodex = async (codexUrl: string) => {
     const original = '[mcp_servers.example]\ncommand = "server"\n';

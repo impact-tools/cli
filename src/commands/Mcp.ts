@@ -15,7 +15,7 @@ import {
 } from "../setup/Mcp.ts";
 import { Output } from "../ui/Output.ts";
 
-/** The launches that add the enabled servers; Cursor and Antigravity keep their own MCP settings. */
+/** The launches that add the enabled servers. */
 const LAUNCHES = "impact claude, impact codex, impact opencode and impact kilo";
 
 const names = Argument.String("server").pipe(
@@ -28,7 +28,7 @@ const parseServers = (values: readonly string[]) =>
     const unknown = values.filter((value) => mcpServerNamed(value) === undefined);
     if (unknown.length > 0)
       return yield* new CliError({ message: `Unknown MCP server ${unknown.join(", ")}. Choose ${MCP_SERVER_CHOICE}.` });
-    // A name an earlier launch had (`x-search`, `research`) means the server that carries it now.
+    // Deduplicate after resolving aliases such as `x-search`.
     return [...new Set(values.flatMap((value) => mcpServerNamed(value) ?? []))];
   });
 

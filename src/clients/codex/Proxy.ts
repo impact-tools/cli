@@ -83,11 +83,6 @@ export interface CodexProxyOptions {
   readonly port?: number;
   /** The secret path every route lives under; random by default. */
   readonly prefix?: string;
-  /** Other clients may share this authenticated loopback TLS listener. */
-  readonly fallback?: {
-    handle(request: IncomingMessage, response: ServerResponse): void;
-    upgrade(request: IncomingMessage, socket: Socket, head: Buffer): void;
-  };
 }
 
 const failure = (error: unknown) =>
@@ -156,10 +151,7 @@ const makeCodexProxy = Effect.fn("codexProxy")(function* (
   server.on("request", (request, response) => {
     const url = request.url ?? "";
     // Unknown paths are refused before any login is read.
-    if (route(url, prefix, accountReplies("", origin)) === undefined) {
-      if (options.fallback && !url.startsWith(prefix + "/")) return options.fallback.handle(request, response);
-      return response.writeHead(404).end();
-    }
+    if (route(url, prefix, accountReplies("", origin)) === undefined) return response.writeHead(404).end();
     request.pause();
     upstream().then(
       (session) => {
@@ -180,8 +172,6 @@ const makeCodexProxy = Effect.fn("codexProxy")(function* (
     );
   });
   server.on("upgrade", (request, socket, head) => {
-    if (options.fallback && !(request.url ?? "").startsWith(prefix + "/"))
-      return options.fallback.upgrade(request, socket as Socket, head);
     const resolved = route(request.url ?? "", prefix);
     if (!resolved || !("forward" in resolved) || !resolved.forward.split("?")[0]!.endsWith("/responses"))
       return socket.destroy();

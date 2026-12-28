@@ -25,7 +25,6 @@ const setupRows = (setup: ProxySetup): ReadonlyArray<readonly [string, string]> 
     "Codex endpoint",
     setup.codex ? `https://127.0.0.1:${setup.codex.port}/… (secret path in config.json)` : "Not set up",
   ],
-  ["Antigravity endpoint", setup.codex ? `https://127.0.0.1:${setup.codex.port} (shared loopback TLS)` : "Not set up"],
   ["Settings", `${setup.paths.config} (owner only: ports, proxy login, Codex path, client session key)`],
   ["Cursor CA", setup.paths.ca],
   ["Cursor CA SHA-256", setup.ca.fingerprint256],
@@ -37,15 +36,6 @@ const setupRows = (setup: ProxySetup): ReadonlyArray<readonly [string, string]> 
         ["Codex CA", setup.paths.codexCa],
         ["Codex CA SHA-256", setup.codex.ca.fingerprint256],
         ["Codex certificate", `${setup.paths.codexCertificate} · key ${setup.paths.codexKey} · 127.0.0.1`],
-      ] as const)
-    : []),
-  ...(setup.antigravityIde
-    ? ([
-        ["Antigravity IDE proxy", `127.0.0.1:${setup.config.port} (shared HTTP CONNECT)`],
-        ["Antigravity IDE CA", setup.paths.antigravityCa],
-        ["Antigravity IDE CA SHA-256", setup.antigravityIde.ca.fingerprint256],
-        ["Antigravity IDE certificate", `${setup.paths.antigravityCertificate} · key ${setup.paths.antigravityKey}`],
-        ["Antigravity IDE SPKI pin", `sha256/${setup.antigravityIde.tls.spki}`],
       ] as const)
     : []),
   ["CA private keys", "Not stored; nothing else can be signed with these CAs"],
@@ -60,11 +50,6 @@ const statusRows = (setup: ProxySetup, status: ProxyStatus): ReadonlyArray<reado
     "Codex endpoint",
     status.codexPort ? `127.0.0.1:${status.codexPort}` : setup.codex ? "Restart to serve Codex" : "Not set up",
   ],
-  ["Antigravity", status.antigravity ? "Ready · impact antigravity" : "Restart to add Antigravity"],
-  [
-    "Antigravity IDE",
-    status.antigravityIde ? "Ready · impact antigravity" : "Run impact proxy setup, then impact proxy restart",
-  ],
   ["Account", status.account?.email ?? (status.login ? "Not loaded yet" : "Not signed in · impact login")],
   ...(status.baseUrl ? [["Endpoint", status.baseUrl] as const] : []),
   ...(status.models !== undefined ? [["Cursor models", String(status.models)] as const] : []),
@@ -76,9 +61,9 @@ const statusRows = (setup: ProxySetup, status: ProxyStatus): ReadonlyArray<reado
 /** Setups from before Codex support gain its endpoint on the next start; nothing else changes. */
 const completed = (setup: ProxySetup) =>
   Effect.gen(function* () {
-    if (setup.codex && setup.antigravityIde) return setup;
+    if (setup.codex) return setup;
     const next = yield* completeProxySetup(setup);
-    yield* (yield* Output).notice("primary", "Added the missing client certificates and endpoints to the proxy setup.");
+    yield* (yield* Output).notice("primary", "Added the Codex certificate and endpoint to the proxy setup.");
     return next;
   });
 
@@ -89,7 +74,7 @@ const offerStart = (setup: ProxySetup) =>
     const stdio = yield* Stdio.Stdio;
     if ((yield* proxyStatus(setup)) !== undefined) return;
     if (!(yield* stdio.stdinIsTerminal) || !process.stdout.isTTY)
-      return yield* output.line("Next: impact proxy start, then impact cursor ., impact codex or impact antigravity");
+      return yield* output.line("Next: impact proxy start, then impact cursor . or impact codex");
     const start = yield* Prompt.Confirm({ message: "Start the proxy now?", initial: false }).pipe(
       Effect.catchTag("QuitError", () => Effect.succeed(false)),
     );
@@ -161,7 +146,7 @@ const setup = Command.make(
     );
     yield* output.rows(setupRows(created));
     yield* output.line(
-      "Clients opened by impact cursor, impact codex and impact antigravity trust these CAs: Cursor through NODE_EXTRA_CA_CERTS and the SPKI pin, Codex through CODEX_CA_CERTIFICATE, Antigravity through its gateway CA and the SPKI pin. System trust is unchanged.",
+      "Cursor trusts its CA through NODE_EXTRA_CA_CERTS and the SPKI pin. Codex uses CODEX_CA_CERTIFICATE. System trust is unchanged.",
     );
     yield* offerStart(created);
   }),
@@ -231,6 +216,6 @@ const run = Command.make("run", {}, serveProxy).pipe(
 
 export const proxy = Command.make("proxy", {}, showStatus).pipe(
   Command.withSubcommands([setup, start, stop, restart, status, run]),
-  Command.withDescription("Background proxy that connects Cursor, Codex and Antigravity to Impact"),
+  Command.withDescription("Background proxy that connects Cursor and Codex to Impact"),
   Command.withShortDescription("Background proxy for coding clients"),
 );

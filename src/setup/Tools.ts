@@ -36,11 +36,6 @@ export const cursorManualSteps = (options: SetupOptions): SetupStep[] => [
   ]),
 ];
 
-export const antigravityCliSteps = (options: SetupOptions): SetupStep[] => [
-  ...cliSteps(options, true),
-  commandStep("launch", options.platform, ["impact antigravity"]),
-];
-
 /**
  * ZCode, Z.ai's desktop agent: Settings → Model settings → Add provider → Create custom provider, in the
  * Anthropic Messages format at the API's root (ZCode adds `/v1/messages` itself), then «Add model» with an id

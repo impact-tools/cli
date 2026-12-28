@@ -22,15 +22,7 @@ export const desktopExecutables = (
   platform: NodeJS.Platform = process.platform,
   env: NodeJS.ProcessEnv = process.env,
 ): ReadonlyArray<string> => {
-  if (platform === "darwin")
-    return name === "cursor"
-      ? ["/Applications/Cursor.app/Contents/MacOS/Cursor"]
-      : name === "antigravity"
-        ? [
-            "/Applications/Antigravity IDE.app/Contents/MacOS/Electron",
-            "/Applications/Antigravity.app/Contents/MacOS/Antigravity",
-          ]
-        : [];
+  if (platform === "darwin" && name === "cursor") return ["/Applications/Cursor.app/Contents/MacOS/Cursor"];
   if (platform === "win32" && name === "cursor")
     // The per-user setup first, then the system one in either Program Files.
     return [

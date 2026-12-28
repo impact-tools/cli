@@ -7,7 +7,6 @@ import { kiloCliSteps, kiloManualSteps, openCodeCliSteps, openCodeManualSteps } 
 import { PLATFORMS } from "./Shell.ts";
 import {
   aiderSteps,
-  antigravityCliSteps,
   clineSteps,
   continueSteps,
   cursorCliSteps,
@@ -37,7 +36,6 @@ export const SETUP_TOOLS = {
   zcode: { label: "ZCode", group: "agent", manual: zcodeSteps },
   "kilo-code": { label: "Kilo Code", group: "agent", cli: kiloCliSteps, manual: kiloManualSteps },
   cursor: { label: "Cursor", group: "agent", cli: cursorCliSteps, manual: cursorManualSteps },
-  antigravity: { label: "Antigravity", group: "agent", cli: antigravityCliSteps },
   cline: { label: "Cline", group: "editor", manual: clineSteps },
   "roo-code": { label: "Roo Code", group: "editor", manual: rooCodeSteps },
   continue: { label: "Continue", group: "editor", manual: continueSteps },

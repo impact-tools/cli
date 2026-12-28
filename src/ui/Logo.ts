@@ -28,9 +28,9 @@ const letters: Record<string, readonly string[]> = {
   t: [".#.", "###", ".#.", ".#.", ".##"],
   " ": ["..", "..", "..", "..", ".."],
   L: ["#...", "#...", "#...", "#...", "####"],
-  M: ["#...#", "##.##", "#.#.#", "#...#", "#...#"],
+  C: [".###", "#...", "#...", "#...", ".###"],
 };
-const word = Array.from("Impact LLM");
+const word = Array.from("Impact CLI");
 const lettering = Array.from({ length: 5 }, (_, row) => word.map((letter) => letters[letter]![row]).join("."));
 
 const sparkle = (caps: Capabilities): string[] =>
@@ -66,7 +66,7 @@ const sparkle = (caps: Capabilities): string[] =>
 
 export const logo = (caps: Capabilities, full = true): string => {
   if (!caps.decorative) return "";
-  const name = "Impact LLM";
+  const name = "Impact CLI";
   if (!full || caps.width < 72) {
     const stars = caps.unicode ? "✦ ˖" : "+ *";
     const line = caps.width >= 18 ? `  ${paint(caps, "primary", stars)}  ${name}` : name;

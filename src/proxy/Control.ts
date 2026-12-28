@@ -18,8 +18,6 @@ export const ProxyStatus = Schema.Struct({
   startedAt: Schema.String,
   port: Schema.Int,
   codexPort: Schema.optional(Schema.Int),
-  antigravity: Schema.optional(Schema.Boolean),
-  antigravityIde: Schema.optional(Schema.Boolean),
   /** Identifies the Impact login the proxy currently reads, without revealing its key. */
   login: Schema.optional(Schema.String),
   baseUrl: Schema.optional(Schema.String),

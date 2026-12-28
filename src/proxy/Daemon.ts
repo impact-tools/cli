@@ -8,9 +8,6 @@ import type { Connection } from "../config/Connection.ts";
 
 import { version } from "../../package.json";
 import { loginId } from "../auth/Identity.ts";
-import { createAntigravityBridge } from "../clients/antigravity/Bridge.ts";
-import { createAntigravityIde, IDE_SESSION } from "../clients/antigravity/Ide.ts";
-import { IDE_PROXY_HOSTS } from "../clients/antigravity/Tls.ts";
 import { findExecutable } from "../clients/Client.ts";
 import { codexProxy, UpstreamError } from "../clients/codex/Proxy.ts";
 import { CursorAccount, impactJson, type CursorModel } from "../clients/cursor/Account.ts";
@@ -196,8 +193,7 @@ export const serveProxy = Effect.fn("serveProxy")(function* () {
       version,
       startedAt,
       port: setup.config.port,
-      ...(setup.codex ? { codexPort: setup.codex.port, antigravity: true } : {}),
-      ...(setup.antigravityIde ? { antigravityIde: true } : {}),
+      ...(setup.codex ? { codexPort: setup.codex.port } : {}),
     };
     const connection = await login().catch(() => undefined);
     if (!connection) return base;
@@ -239,28 +235,12 @@ export const serveProxy = Effect.fn("serveProxy")(function* () {
     return true;
   };
 
-  const ide = setup.antigravityIde
-    ? createAntigravityIde({ key: setup.config.sessionKey, directory: setup.paths.directory, login, identity })
-    : undefined;
   yield* cursorHttpsProxy(handler, {
     port: setup.config.port,
     tls: setup.tls,
     credentials: setup.config,
     control,
-    ...(ide && setup.antigravityIde
-      ? { additional: { hosts: IDE_PROXY_HOSTS, tls: setup.antigravityIde.tls, handler: ide.handle } }
-      : {}),
   });
-  const antigravity = setup.codex
-    ? createAntigravityBridge({
-        origin: `https://127.0.0.1:${setup.codex.port}`,
-        ca: setup.paths.codexCa,
-        key: setup.config.sessionKey,
-        directory: setup.paths.directory,
-        login,
-      })
-    : undefined;
-  if (antigravity) yield* Effect.addFinalizer(() => Effect.promise(() => antigravity.close()));
   if (setup.codex)
     yield* codexProxy(
       async () => {
@@ -276,17 +256,10 @@ export const serveProxy = Effect.fn("serveProxy")(function* () {
         tls: setup.codex.tls,
         port: setup.codex.port,
         prefix: setup.codex.prefix,
-        fallback: antigravity && {
-          upgrade: antigravity.upgrade,
-          handle(request, response) {
-            if (ide && request.url?.split("?")[0] === IDE_SESSION) return ide.handle(request, response, "");
-            antigravity.handle(request, response);
-          },
-        },
       },
     );
   yield* Console.log(
-    `${startedAt} Impact proxy ${version}: Cursor on 127.0.0.1:${setup.config.port}${setup.codex ? `, Codex and Antigravity on 127.0.0.1:${setup.codex.port}` : ""}`,
+    `${startedAt} Impact proxy ${version}: Cursor on 127.0.0.1:${setup.config.port}${setup.codex ? `, Codex on 127.0.0.1:${setup.codex.port}` : ""}`,
   );
   return yield* Effect.promise(() => stopped);
 }, Effect.scoped);

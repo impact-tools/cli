@@ -7,7 +7,6 @@ import { closeSync, openSync } from "node:fs";
 import type { Connection } from "../config/Connection.ts";
 
 import { CliError, mapPlatformError } from "../Errors.ts";
-import { prepareAntigravity } from "./antigravity/Prepare.ts";
 import { prepareClaude } from "./claude/Prepare.ts";
 import { executableVariable, findExecutable } from "./Client.ts";
 import { prepareCodex } from "./codex/Prepare.ts";
@@ -18,7 +17,6 @@ import { resolveCommand } from "./Shim.ts";
 
 /** `mcp`: the launch adds Impact's MCP servers that `impact mcp enable` turned on. */
 export const clients = {
-  antigravity: { label: "Antigravity", prepare: prepareAntigravity, mcp: false },
   claude: { label: "Claude Code", prepare: prepareClaude, mcp: true },
   codex: { label: "Codex CLI", prepare: prepareCodex, mcp: true },
   cursor: { label: "Cursor Desktop", prepare: prepareCursor, mcp: false },

@@ -24,18 +24,10 @@ export type McpServer = keyof typeof MCP_SERVERS;
 
 export const MCP_SERVER_IDS = Object.keys(MCP_SERVERS) as McpServer[];
 
-/**
- * The servers as earlier launches named them: X Search and Deep Research are the toolsets of Search
- * now, which serves both at one URL. A saved setting or a command that names one means the server
- * that carries it.
- */
-export const LEGACY_MCP_SERVERS = { "x-search": "search", research: "search" } as const;
-
-/** The server `name` names, as launches name it now; `undefined` for a name no server has. */
+/** Older commands and settings may still use the original X Search name. */
 export const mcpServerNamed = (name: string): McpServer | undefined => {
-  if (Object.hasOwn(MCP_SERVERS, name)) return name as McpServer;
-  if (Object.hasOwn(LEGACY_MCP_SERVERS, name)) return LEGACY_MCP_SERVERS[name as keyof typeof LEGACY_MCP_SERVERS];
-  return undefined;
+  if (name === "x-search") return "search";
+  return Object.hasOwn(MCP_SERVERS, name) ? (name as McpServer) : undefined;
 };
 
 /** What the servers do, what they cost and how to add them elsewhere. */

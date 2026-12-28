@@ -173,12 +173,6 @@ export interface CursorHttpsProxyOptions {
   readonly credentials?: { readonly username: string; readonly password: string };
   /** Serves an authenticated plain request to the proxy itself; returns false for unknown paths. */
   readonly control?: (request: IncomingMessage, response: ServerResponse) => boolean;
-  /** Other native clients share the CONNECT listener, with their own hosts, CA and authentication. */
-  readonly additional?: {
-    readonly hosts: ReadonlySet<string>;
-    readonly tls: ProxyTls;
-    readonly handler: NativeHandler;
-  };
 }
 
 /** The base64 SHA-256 of a certificate's public key, as Chromium's SPKI allowlist expects. */
@@ -236,28 +230,22 @@ export const cursorHttpsProxy = Effect.fn("cursorHttpsProxy")(function* (
     const socket = connection as Socket;
     const target = destination(request.url);
     const proxyAuthenticated = authorized(request);
-    const additional = target && options.additional?.hosts.has(target.host) ? options.additional : undefined;
     // Chromium removes proxy URL userinfo. Its only anonymous destination is a
     // local intercepted Cursor service; the native dispatcher checks its launch
     // bearer capability. Anonymous sockets can never become external tunnels.
     if (
       !proxyAuthenticated &&
-      !(
-        target &&
-        (CURSOR_PROXY_HOSTS.has(target.host) || additional) &&
-        request.headers["proxy-authorization"] === undefined
-      )
+      !(target && CURSOR_PROXY_HOSTS.has(target.host) && request.headers["proxy-authorization"] === undefined)
     )
       return deny(socket, 407, "Proxy Authentication Required");
     delete request.headers["proxy-authorization"];
     if (!target) return deny(socket, 403, "Forbidden");
     if (process.env.IMPACT_CURSOR_DEBUG === "1")
       process.stderr.write(`[Cursor] CONNECT ${JSON.stringify({ host: target.host, proxyAuthenticated })}\n`);
-    if (CURSOR_PROXY_HOSTS.has(target.host) || additional) {
-      const tls = additional?.tls ?? material;
+    if (CURSOR_PROXY_HOSTS.has(target.host)) {
       const secure = createSecureServer({
-        key: tls.key,
-        cert: tls.cert,
+        key: material.key,
+        cert: material.cert,
         allowHTTP1: true,
         handshakeTimeout: 10_000,
         ...{ requireHostHeader: false },
@@ -303,7 +291,7 @@ export const cursorHttpsProxy = Effect.fn("cursorHttpsProxy")(function* (
         deadline.unref();
         res.once("close", () => clearTimeout(deadline));
         try {
-          (additional?.handler ?? handler)(req, res, target.host, { proxyAuthenticated });
+          handler(req, res, target.host, { proxyAuthenticated });
         } catch {
           if (!res.headersSent) res.writeHead(500);
           res.end();

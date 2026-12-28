@@ -10,7 +10,7 @@ import { proxy } from "./commands/Proxy.ts";
 import { status } from "./commands/Status.ts";
 
 export const command = Command.make("impact").pipe(
-  Command.withDescription("Coding clients through Impact LLM"),
+  Command.withDescription("Coding clients through Impact Relay"),
   Command.withSubcommands([
     { group: "Start a client", commands: CLIENTS.map(clientCommand) },
     {

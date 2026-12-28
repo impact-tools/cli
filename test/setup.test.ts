@@ -7,7 +7,7 @@ import { CLIENTS } from "../src/clients/Launch.ts";
 import { claudeSettings } from "../src/setup/Claude.ts";
 import { DEFAULT_MODEL, SMALL_MODEL } from "../src/setup/Models.ts";
 import { openCodeConfig } from "../src/setup/OpenCode.ts";
-import { SETUP_TOOL_IDS, setupInputs, setupMethods, setupSteps, type SetupMethod } from "../src/setup/Setup.ts";
+import { SETUP_TOOL_IDS, setupInputs, setupMethods, setupSteps } from "../src/setup/Setup.ts";
 import { exportLines, PLATFORMS, quote } from "../src/setup/Shell.ts";
 import { KEY_PLACEHOLDER, type SetupOptions, type SetupStep } from "../src/setup/Steps.ts";
 
@@ -86,7 +86,6 @@ describe("setup generator", () => {
   });
 
   it("returns no steps for a method the tool lacks", () => {
-    assert.deepStrictEqual(setupSteps("antigravity", "manual" as SetupMethod, options()), []);
     assert.deepStrictEqual(setupSteps("zed", "cli", options()), []);
   });
 });

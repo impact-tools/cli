@@ -13,11 +13,7 @@ const McpSettings = Schema.Struct({
 });
 export type McpSettings = typeof McpSettings.Type;
 
-/**
- * A saved file as it may be read: the names are free text, because one saved by an earlier launch
- * holds names that launch had (`x-search`, `research`) and servers it no longer has. Reading them
- * strictly would fail the whole file, and an unreadable file reads as nothing on, silently.
- */
+/** Accept old names so a retired server doesn't invalidate the rest of the file. */
 const SavedSettings = Schema.Struct({
   enabled: Schema.Array(Schema.String),
   dismissed: Schema.Array(Schema.String),

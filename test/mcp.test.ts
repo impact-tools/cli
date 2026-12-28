@@ -43,19 +43,16 @@ describe("MCP settings", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.effect("keep the servers of a file saved before Search named them", () =>
+  it.effect("keep X Search settings and ignore retired servers", () =>
     Effect.gen(function* () {
-      // An earlier launch wrote X Search and Deep Research; this build serves both from Search.
       yield* Effect.promise(() =>
         writeFile(
           join(environment.directory, "mcp.json"),
-          JSON.stringify({ enabled: ["x-search", "research", "context7"], dismissed: ["research"] }),
+          JSON.stringify({ enabled: ["research", "context7"], dismissed: ["x-search"] }),
         ),
       );
-      // A server they turned down (Deep Research) stays turned down as the server that carries it.
-      assert.deepStrictEqual(yield* readMcpSettings, { enabled: ["context7", "search"], dismissed: ["search"] });
-      assert.deepStrictEqual(yield* enabledMcpServers, ["context7", "search"]);
-      // A launch that names one of them chooses Search too.
+      assert.deepStrictEqual(yield* readMcpSettings, { enabled: ["context7"], dismissed: ["search"] });
+      assert.deepStrictEqual(yield* enabledMcpServers, ["context7"]);
       process.env.IMPACT_MCP = "x-search";
       assert.deepStrictEqual(yield* enabledMcpServers, ["search"]);
     }).pipe(Effect.provide(NodeServices.layer)),
@@ -148,8 +145,8 @@ describe("impact mcp", () => {
     assert.include(listed.stdout, "context7: on");
     assert.include(listed.stdout, "firecrawl: off");
     assert.include(listed.stdout, "search: on");
-    const error = await impact(["mcp", "enable", "nope"]).catch((failure: { stderr: string }) => failure);
-    assert.include("stderr" in error ? error.stderr : "", "Unknown MCP server nope.");
+    const error = await impact(["mcp", "enable", "research"]).catch((failure: { stderr: string }) => failure);
+    assert.include("stderr" in error ? error.stderr : "", "Unknown MCP server research.");
     await impact(["mcp", "disable", "context7", "search"]);
     assert.include((await impact(["mcp", "list"])).stdout, "context7: off");
     assert.include((await impact(["mcp", "enable", "firecrawl"])).stdout, "add it from the next launch");

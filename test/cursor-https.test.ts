@@ -11,7 +11,6 @@ import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { expect, it, vi } from "vitest";
 
-import { ideCertificate, IDE_PROXY_HOSTS } from "../src/clients/antigravity/Tls.ts";
 import { cursorHttpsProxy, publicProxyAddress } from "../src/clients/cursor/HttpsProxy.ts";
 
 const openConnect = async (proxyUrl: string, authority: string, authenticated = true) => {
@@ -267,60 +266,6 @@ it("only allows public unicast IPs for passthrough", () => {
   ])
     expect(publicProxyAddress(ip), ip).toBe(false);
   for (const ip of ["8.8.8.8", "1.1.1.1", "2606:4700:4700::1111"]) expect(publicProxyAddress(ip), ip).toBe(true);
-});
-
-it("shares CONNECT with IDE using separate trusted certificates and bound authorities", async () => {
-  const material = await ideCertificate(1);
-  const seen: string[] = [];
-  await Effect.runPromise(
-    Effect.scoped(
-      Effect.gen(function* () {
-        const proxy = yield* cursorHttpsProxy((_req, res) => res.end("cursor"), {
-          additional: {
-            hosts: IDE_PROXY_HOSTS,
-            tls: { ...material, spki: "", certificateFile: "" },
-            handler: (req, res, host, context) => {
-              expect(context?.proxyAuthenticated).toBe(false);
-              seen.push(host);
-              res.statusCode = req.headers.authorization === "Bearer local-ide" ? 200 : 401;
-              res.end("ide");
-            },
-          },
-        });
-        yield* Effect.promise(async () => {
-          const cursor = await openConnect(proxy.proxyUrl, "api2.cursor.sh:443");
-          expect(await requestH1(cursor.socket, await readFile(proxy.certificateFile))).toContain("cursor");
-          for (const [authority, token, status] of [
-            ["cloudcode-pa.googleapis.com", "local-ide", 200],
-            ["cloudcode-pa.googleapis.com", "wrong", 401],
-            ["api2.cursor.sh", "local-ide", 421],
-          ] as const) {
-            const connection = await openConnect(proxy.proxyUrl, "cloudcode-pa.googleapis.com:443", false);
-            const socket = tlsConnect({
-              socket: connection.socket,
-              ca: material.ca,
-              servername: "cloudcode-pa.googleapis.com",
-              ALPNProtocols: ["http/1.1"],
-            });
-            await once(socket, "secureConnect");
-            expect(socket.authorized).toBe(true);
-            let result = "";
-            socket.on("data", (chunk) => (result += chunk.toString()));
-            const ended = once(socket, "end");
-            socket.write(
-              `GET /test HTTP/1.1\r\nHost: ${authority}\r\nAuthorization: Bearer ${token}\r\nConnection: close\r\n\r\n`,
-            );
-            await ended;
-            expect(result).toContain(`HTTP/1.1 ${status}`);
-          }
-          const unknown = await openConnect(proxy.proxyUrl, "unknown.googleapis.com:443", false);
-          expect(unknown.reply).toContain("407");
-          unknown.socket.destroy();
-        });
-      }),
-    ),
-  );
-  expect(seen).toEqual(["cloudcode-pa.googleapis.com", "cloudcode-pa.googleapis.com"]);
 });
 
 it("preserves HTTP/1 origin headers and gzip body in the Bun runtime CONNECT server", async () => {

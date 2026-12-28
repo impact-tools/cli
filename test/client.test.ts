@@ -22,10 +22,8 @@ describe("desktop client locations", () => {
     ]);
     expect(desktopExecutables("cursor", "win32", {})).toEqual([]);
   });
-  it("keeps the macOS application bundles and leaves the other clients to PATH", () => {
+  it("keeps the macOS Cursor application bundle and leaves the other clients to PATH", () => {
     expect(desktopExecutables("cursor", "darwin", {})).toEqual(["/Applications/Cursor.app/Contents/MacOS/Cursor"]);
-    expect(desktopExecutables("antigravity", "darwin", {})).toHaveLength(2);
-    expect(desktopExecutables("antigravity", "win32", { LOCALAPPDATA: "C:\\L" })).toEqual([]);
     expect(desktopExecutables("claude", "darwin", {})).toEqual([]);
     expect(desktopExecutables("cursor", "linux", {})).toEqual([]);
   });
