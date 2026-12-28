@@ -1,6 +1,6 @@
 {
   "name": "@impact-relay/cli",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "description": "Run Claude Code, Codex, Kilo Code and OpenCode through Impact Relay.",
   "repository": {
     "type": "git",
