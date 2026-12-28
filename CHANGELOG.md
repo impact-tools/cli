@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.18.0](https://github.com/impact-tools/cli/compare/v0.17.0...v0.18.0) (2026-12-28)
+
+
+### ⚠ BREAKING CHANGES
+
+* **cli:** drop Cursor support with the move to Grok Build
+* **cli:** retire Antigravity and simplify MCP setup
+
+### Features
+
+* **cli:** drop Cursor support with the move to Grok Build ([4adbe46](https://github.com/impact-tools/cli/commit/4adbe4652733a8bd8cf1f54378e3b434269e978b))
+
+
+### Code Refactoring
+
+* **cli:** retire Antigravity and simplify MCP setup ([8f33699](https://github.com/impact-tools/cli/commit/8f33699305e1fc10399f8ae2aa8ac52dd0913464))
+
 ## [0.17.0](https://github.com/impact-tools/cli/compare/v0.16.2...v0.17.0) (2026-12-26)
 
 
