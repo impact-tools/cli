@@ -1,7 +1,7 @@
 import { Effect, Layer, Redacted } from "effect";
 import { HttpClient, type HttpClientRequest, HttpClientResponse } from "effect/http";
 
-import type { Connection } from "../../src/config/Connection.ts";
+import type { Connection } from "@/config/Connection.ts";
 
 export const key = `sk-imp-${"A".repeat(43)}`;
 export const connection: Connection = { baseUrl: "https://impact.test", apiKey: Redacted.make(key) };

@@ -1,14 +1,14 @@
 import { Effect, FileSystem } from "effect";
 import { join, relative, sep } from "node:path";
 
-import { mapPlatformError, CliError } from "../../Errors.ts";
-import { openSqlite } from "../../process/Sqlite.ts";
+import { mapPlatformError, CliError } from "@/Errors.ts";
 
 type ThreadRow = { readonly rollout_path: string };
 
-/** Codex's shared index is only read; `readOnly` keeps it that way on either runtime. */
+/** Load SQLite only for launches that have a Codex session index. */
 const readRolloutPaths = async (path: string): Promise<ThreadRow[]> => {
-  const db = await openSqlite(path, { readOnly: true });
+  const { DatabaseSync } = await import("node:sqlite");
+  const db = new DatabaseSync(path, { readOnly: true });
   try {
     if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'threads'").get()) return [];
     return db.prepare("SELECT DISTINCT rollout_path FROM threads WHERE rollout_path IS NOT NULL").all() as ThreadRow[];

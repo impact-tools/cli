@@ -20,8 +20,8 @@
   },
   "scripts": {
     "dev": "IMPACT_LAUNCH_CWD=\"${IMPACT_LAUNCH_CWD:-$PWD}\" IMPACT_BASE_URL=\"${IMPACT_BASE_URL:-http://impactllm.localhost:4420}\" bun --no-env-file src/main.ts",
-    "build": "bun --no-env-file build.ts",
-    "build:bin": "bun --no-env-file build.ts --compile",
+    "build": "bun --no-env-file scripts/build.ts",
+    "build:bin": "bun --no-env-file scripts/build.ts --compile",
     "build:aot": "bun --no-env-file compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig src/main.ts --outfile dist/impact-aot",
     "prepack": "bun run build",
     "typecheck": "tsc --noEmit",

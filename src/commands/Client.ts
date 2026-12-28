@@ -1,8 +1,8 @@
 import { Effect } from "effect";
 import { Argument, Command } from "effect/cli";
 
-import { clients, isClient, launch, type Client } from "../clients/Launch.ts";
-import { currentConnection } from "../config/Credentials.ts";
+import { clients, isClient, launch, type Client } from "@/clients/Launch.ts";
+import { currentConnection } from "@/config/Credentials.ts";
 
 const OFFLINE = ["--help", "-h", "--version", "-v"];
 

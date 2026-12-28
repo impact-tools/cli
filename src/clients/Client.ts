@@ -1,7 +1,7 @@
 import { Redacted } from "effect";
 import which from "which";
 
-import type { Connection } from "../config/Connection.ts";
+import type { Connection } from "@/config/Connection.ts";
 
 export interface LaunchOptions {
   readonly executable: string;

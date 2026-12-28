@@ -3,9 +3,9 @@ import { CliError, CliOutput, type HelpDoc } from "effect/cli";
 import { stripVTControlCharacters } from "node:util";
 import { describe, expect, it, vi } from "vitest";
 
-import { makeFormatter } from "../src/ui/Help.ts";
-import { makeOutput, type Presentation } from "../src/ui/Output.ts";
-import { clean, type Capabilities } from "../src/ui/Theme.ts";
+import { makeFormatter } from "@/ui/Help.ts";
+import { makeOutput, type Presentation } from "@/ui/Output.ts";
+import { clean, type Capabilities } from "@/ui/Theme.ts";
 
 const capabilities = (overrides: Partial<Capabilities> = {}): Capabilities => ({
   decorative: true,

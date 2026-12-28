@@ -8,9 +8,10 @@ import { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
 import { parse } from "smol-toml";
 
-import { impactCodexAuth } from "../src/clients/codex/Auth.ts";
-import { configureCodex } from "../src/clients/codex/Config.ts";
-import { route } from "../src/clients/codex/Proxy.ts";
+import { impactCodexAuth } from "@/clients/codex/Auth.ts";
+import { configureCodex } from "@/clients/codex/Config.ts";
+import { route } from "@/clients/codex/Proxy.ts";
+
 import { isolatedEnvironment } from "./support/Environment.ts";
 import { usage as fixtureUsage } from "./support/Impact.ts";
 
@@ -44,8 +45,8 @@ describe("impactCodexAuth session persistence", () => {
       for (let launch = 0; launch < 2; launch++) {
         yield* Effect.scoped(
           Effect.gen(function* () {
-            const account = yield* impactCodexAuth(usage);
-            yield* configureCodex("gpt-6.1-sol", { models: [] }, "https://127.0.0.1:1", account.directory);
+            const home = yield* impactCodexAuth(usage);
+            yield* configureCodex("gpt-6.1-sol", { models: [] }, "https://127.0.0.1:1", home);
             yield* Effect.promise(async () => {
               const db = new DatabaseSync(join(sqliteHome, "state_5.sqlite"), { readOnly: true });
               try {
@@ -74,10 +75,10 @@ describe("impactCodexAuth session persistence", () => {
       const content = '{"type":"session_meta","payload":{"id":"thread"}}\n';
       const first = yield* Effect.scoped(
         Effect.gen(function* () {
-          const account = yield* impactCodexAuth(usage);
-          yield* configureCodex("gpt-6.1-sol", { models: [] }, "https://127.0.0.1:1", account.directory);
+          const home = yield* impactCodexAuth(usage);
+          yield* configureCodex("gpt-6.1-sol", { models: [] }, "https://127.0.0.1:1", home);
           yield* Effect.promise(async () => {
-            const directory = join(account.directory, "sessions", "2026", "10", "09");
+            const directory = join(home, "sessions", "2026", "10", "09");
             await mkdir(directory, { recursive: true });
             const rollout = join(directory, "rollout-thread.jsonl");
             await writeFile(rollout, content);
@@ -89,10 +90,10 @@ describe("impactCodexAuth session persistence", () => {
               db.close();
             }
             // Also keep archived paths and snapshots referenced by rollouts alive.
-            await writeFile(join(account.directory, "archived_sessions", "archived.jsonl"), content);
-            await writeFile(join(account.directory, "shell_snapshots", "thread.sh"), "export TEST=1\n");
+            await writeFile(join(home, "archived_sessions", "archived.jsonl"), content);
+            await writeFile(join(home, "shell_snapshots", "thread.sh"), "export TEST=1\n");
           });
-          return account;
+          return home;
         }),
       );
       const checkResume = () =>
@@ -106,15 +107,15 @@ describe("impactCodexAuth session persistence", () => {
           } finally {
             db.close();
           }
-          expect(await readFile(join(first.directory, "archived_sessions", "archived.jsonl"), "utf8")).toBe(content);
-          expect(await readFile(join(first.directory, "shell_snapshots", "thread.sh"), "utf8")).toBe("export TEST=1\n");
-          expect((await readdir(first.directory)).sort()).toEqual(["archived_sessions", "sessions", "shell_snapshots"]);
+          expect(await readFile(join(first, "archived_sessions", "archived.jsonl"), "utf8")).toBe(content);
+          expect(await readFile(join(first, "shell_snapshots", "thread.sh"), "utf8")).toBe("export TEST=1\n");
+          expect((await readdir(first)).sort()).toEqual(["archived_sessions", "sessions", "shell_snapshots"]);
         });
       yield* checkResume();
       yield* Effect.scoped(
         Effect.gen(function* () {
           const second = yield* impactCodexAuth(usage);
-          expect(second.directory).not.toBe(first.directory);
+          expect(second).not.toBe(first);
           yield* checkResume();
         }),
       );
@@ -129,14 +130,14 @@ describe("impactCodexAuth session persistence", () => {
       const failed = yield* Effect.scoped(
         Effect.gen(function* () {
           const inner = yield* impactCodexAuth(otherUsage);
-          expect(inner.directory).not.toBe(outer.directory);
-          return yield* Effect.fail(inner.directory);
+          expect(inner).not.toBe(outer);
+          return yield* Effect.fail(inner);
         }),
       ).pipe(Effect.flip);
       if (typeof failed !== "string") return yield* failed;
       yield* Effect.promise(async () => {
         expect((await readdir(failed)).sort()).toEqual(["archived_sessions", "sessions", "shell_snapshots"]);
-        const auth = JSON.parse(await readFile(join(outer.directory, "auth.json"), "utf8"));
+        const auth = JSON.parse(await readFile(join(outer, "auth.json"), "utf8"));
         const claims = JSON.parse(Buffer.from(auth.tokens.id_token.split(".")[1], "base64url").toString());
         expect(claims.sub).toBe(usage.account.id);
       });
@@ -201,7 +202,7 @@ describe("configureCodex", () => {
       yield* Effect.promise(() => mkdir(join(environment.directory, "state_1.sqlite")));
       const profile = yield* configureCodex("gpt-6.1-sol", { models: [] }, "https://127.0.0.1:1/nonce");
       const written = parse(
-        yield* Effect.promise(() => readFile(join(environment.directory, `${profile.name}.config.toml`), "utf8")),
+        yield* Effect.promise(() => readFile(join(environment.directory, `${profile}.config.toml`), "utf8")),
       );
       expect(written.model).toBe("gpt-6.1-sol");
       expect(written.sqlite_home).toBe(environment.directory);
@@ -213,8 +214,8 @@ describe("configureCodex", () => {
       const original =
         '# User settings\nmodel = "original"\n[features]\nvoice = true\n[mcp_servers.example]\ncommand = "server"\n';
       yield* Effect.promise(() => writeFile(join(environment.directory, "config.toml"), original));
-      const profile = yield* configureCodex("gpt-6.1-sol", { models: [] }, "https://127.0.0.1:1/nonce").pipe(
-        Effect.tap(({ name }) =>
+      yield* configureCodex("gpt-6.1-sol", { models: [] }, "https://127.0.0.1:1/nonce").pipe(
+        Effect.tap((name) =>
           Effect.promise(async () => {
             const written = parse(await readFile(join(environment.directory, `${name}.config.toml`), "utf8"));
             expect(written).toMatchObject({
@@ -237,11 +238,6 @@ describe("configureCodex", () => {
         ),
         Effect.scoped,
       );
-      expect(profile.overrides).toContain("features.fast_mode=true");
-      expect(profile.overrides).toContain('model="gpt-6.1-sol"');
-      expect(profile.overrides).toContain('model_provider="impact"');
-      expect(profile.overrides).toContain("model_providers.impact.supports_websockets=false");
-      assert.strictEqual(profile.overrides.filter((arg) => arg === "-c").length, profile.overrides.length / 2);
       assert.strictEqual(
         yield* Effect.promise(() => readFile(join(environment.directory, "config.toml"), "utf8")),
         original,
@@ -249,6 +245,23 @@ describe("configureCodex", () => {
       const left = yield* Effect.promise(() => readdir(environment.directory));
       assert.deepStrictEqual(left, ["config.toml"]);
     }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("merges app-server settings into the launch home and leaves the user's config intact", () =>
+    Effect.gen(function* () {
+      const source = join(environment.directory, "config.toml");
+      const original = "[features]\nvoice = true\n";
+      yield* Effect.promise(() => writeFile(source, original));
+      const home = yield* impactCodexAuth(usage);
+      const proxy = "https://127.0.0.1:1/nonce";
+      yield* configureCodex("gpt-6.1-sol", { models: [] }, proxy, home, "home");
+      const config = yield* Effect.promise(() => readFile(join(home, "config.toml"), "utf8"));
+      expect(parse(config)).toMatchObject({
+        chatgpt_base_url: proxy,
+        features: { voice: true, fast_mode: true },
+      });
+      expect(yield* Effect.promise(() => readFile(source, "utf8"))).toBe(original);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   it.effect("rejects an invalid config.toml", () =>

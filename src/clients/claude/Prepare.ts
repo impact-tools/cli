@@ -1,10 +1,11 @@
 import { Effect, Predicate } from "effect";
 import { toMerged } from "es-toolkit";
 
-import { enabledMcpServers } from "../../config/Mcp.ts";
-import { helperCommand } from "../../process/Self.ts";
-import { claudeMcpConfig } from "../../setup/Mcp.ts";
-import { clientEnvironment, type LaunchOptions } from "../Client.ts";
+import { clientEnvironment, type LaunchOptions } from "@/clients/Client.ts";
+import { enabledMcpServers } from "@/config/Mcp.ts";
+import { helperCommand } from "@/process/Self.ts";
+import { claudeMcpConfig } from "@/setup/Mcp.ts";
+
 import { claudeConfig } from "./Config.ts";
 import { claudeModels, modelWindows, selectedModel, unknownModelContext } from "./Models.ts";
 import { prepareStatusLine } from "./StatusLine.ts";

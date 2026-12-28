@@ -1,11 +1,12 @@
 import { Effect, Schema } from "effect";
 
-import { enabledMcpServers } from "../../config/Mcp.ts";
-import { CliError } from "../../Errors.ts";
-import { openCodeMcp } from "../../setup/Mcp.ts";
-import { defaultModel } from "../../setup/Models.ts";
-import { openCodeProvider, openCodeSmallModel } from "../../setup/OpenCode.ts";
-import { clientEnvironment, type LaunchOptions } from "../Client.ts";
+import { clientEnvironment, type LaunchOptions } from "@/clients/Client.ts";
+import { enabledMcpServers } from "@/config/Mcp.ts";
+import { CliError } from "@/Errors.ts";
+import { openCodeMcp } from "@/setup/Mcp.ts";
+import { defaultModel } from "@/setup/Models.ts";
+import { openCodeProvider, openCodeSmallModel } from "@/setup/OpenCode.ts";
+
 import { impactModels } from "./Models.ts";
 
 const InlineSettings = Schema.fromJsonString(

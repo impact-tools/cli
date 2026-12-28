@@ -2,14 +2,16 @@ import { Effect } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { omit } from "es-toolkit";
 
-import { fetchUsage } from "../../api/Usage.ts";
-import { enabledMcpServers } from "../../config/Mcp.ts";
-import { CliError, mapPlatformError } from "../../Errors.ts";
-import { requireProxy } from "../../proxy/Control.ts";
-import { codexMcpServers } from "../../setup/Mcp.ts";
-import { DEFAULT_MODEL } from "../../setup/Models.ts";
-import { clientEnvironment, type LaunchOptions } from "../Client.ts";
-import { resolveCommand } from "../Shim.ts";
+import type { LaunchOptions } from "@/clients/Client.ts";
+
+import { fetchUsage } from "@/api/Usage.ts";
+import { resolveCommand } from "@/clients/Shim.ts";
+import { enabledMcpServers } from "@/config/Mcp.ts";
+import { CliError, mapPlatformError } from "@/Errors.ts";
+import { requireProxy } from "@/proxy/Control.ts";
+import { codexMcpServers } from "@/setup/Mcp.ts";
+import { DEFAULT_MODEL } from "@/setup/Models.ts";
+
 import { impactCodexAuth } from "./Auth.ts";
 import { configureCodex } from "./Config.ts";
 import { codexModels } from "./Models.ts";
@@ -33,24 +35,22 @@ export const prepareCodex = Effect.fn("prepareCodex")(function* ({ executable, a
     return yield* new CliError({
       message: requested ? `Model ${requested} is unavailable in Impact.` : "Impact has no enabled models.",
     });
-  const account = yield* impactCodexAuth(yield* fetchUsage(connection));
+  const directory = yield* impactCodexAuth(yield* fetchUsage(connection));
   const certificateFile = yield* codexCaBundle(proxy.ca.toString());
-  const appServer = args[0] === "app-server";
   const mcp = codexMcpServers(yield* enabledMcpServers, proxy.baseUrl);
   const profile = yield* configureCodex(
     model.slug,
     catalog,
     proxy.baseUrl,
-    account.directory,
-    appServer ? "home" : "profile",
+    directory,
+    args[0] === "app-server" ? "home" : "profile",
     mcp,
   );
   // The stdio server has no --profile option; keep its secret proxy URL in its isolated config file.
-  const clientArgs = appServer ? [] : ["--no-daemon", "--profile", profile.name];
   return {
-    args: [...clientArgs, ...args],
+    args: profile === undefined ? args : ["--no-daemon", "--profile", profile, ...args],
     env: {
-      ...omit(clientEnvironment(connection), [
+      ...omit(process.env, [
         "IMPACT_API_KEY",
         "IMPACT_BASE_URL",
         "OPENAI_API_KEY",
@@ -58,7 +58,7 @@ export const prepareCodex = Effect.fn("prepareCodex")(function* ({ executable, a
         "CODEX_API_KEY",
         "CODEX_ACCESS_TOKEN",
       ]),
-      CODEX_HOME: account.directory,
+      CODEX_HOME: directory,
       CODEX_CA_CERTIFICATE: certificateFile,
     },
   };

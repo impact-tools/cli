@@ -1,9 +1,10 @@
 import { assert, describe, it } from "@effect/vitest";
 import { Effect } from "effect";
 
-import { countModels } from "../src/api/Models.ts";
-import { accountSummary, fetchUsage, planCreditsLeft, usageSummary, walletBalance } from "../src/api/Usage.ts";
-import { codexModels } from "../src/clients/codex/Models.ts";
+import { countModels } from "@/api/Models.ts";
+import { accountSummary, fetchUsage, planCreditsLeft, usageSummary, walletBalance } from "@/api/Usage.ts";
+import { codexModels } from "@/clients/codex/Models.ts";
+
 import { connection, impactHttp, key, usage } from "./support/Impact.ts";
 
 describe("Impact API", () => {

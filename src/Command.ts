@@ -1,13 +1,13 @@
 import { Command } from "effect/cli";
 
-import { CLIENTS } from "./clients/Launch.ts";
-import { login, logout } from "./commands/Auth.ts";
-import { clientCommand } from "./commands/Client.ts";
-import { doctor } from "./commands/Doctor.ts";
-import { helper, legacyAuth } from "./commands/Helper.ts";
-import { mcp } from "./commands/Mcp.ts";
-import { proxy } from "./commands/Proxy.ts";
-import { status } from "./commands/Status.ts";
+import { CLIENTS } from "@/clients/Launch.ts";
+import { login, logout } from "@/commands/Auth.ts";
+import { clientCommand } from "@/commands/Client.ts";
+import { doctor } from "@/commands/Doctor.ts";
+import { helper, legacyAuth } from "@/commands/Helper.ts";
+import { mcp } from "@/commands/Mcp.ts";
+import { proxy } from "@/commands/Proxy.ts";
+import { status } from "@/commands/Status.ts";
 
 export const command = Command.make("impact").pipe(
   Command.withDescription("Coding clients through Impact Relay"),

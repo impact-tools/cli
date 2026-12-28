@@ -6,18 +6,12 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 
-import { prepareClaude } from "../src/clients/claude/Prepare.ts";
-import { route } from "../src/clients/codex/Proxy.ts";
-import { prepareOpenCode } from "../src/clients/opencode/Prepare.ts";
-import { enabledMcpServers, readMcpSettings, setMcpServers } from "../src/config/Mcp.ts";
-import {
-  claudeMcpConfig,
-  codexMcpServers,
-  MCP_SERVER_IDS,
-  MCP_SERVERS,
-  mcpSteps,
-  MCP_TOOLS,
-} from "../src/setup/Mcp.ts";
+import { prepareClaude } from "@/clients/claude/Prepare.ts";
+import { route } from "@/clients/codex/Proxy.ts";
+import { prepareOpenCode } from "@/clients/opencode/Prepare.ts";
+import { enabledMcpServers, readMcpSettings, setMcpServers } from "@/config/Mcp.ts";
+import { claudeMcpConfig, codexMcpServers, MCP_SERVER_IDS, MCP_SERVERS, mcpSteps, MCP_TOOLS } from "@/setup/Mcp.ts";
+
 import { isolatedEnvironment } from "./support/Environment.ts";
 import { connection, impactHttp, key } from "./support/Impact.ts";
 

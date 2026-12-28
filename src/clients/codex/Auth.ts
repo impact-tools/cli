@@ -2,9 +2,10 @@ import { DateTime, Effect, FileSystem } from "effect";
 import { createHmac, randomBytes } from "node:crypto";
 import { join } from "node:path";
 
-import type { Usage } from "../../api/Usage.ts";
+import type { Usage } from "@/api/Usage.ts";
 
-import { CliError, mapPlatformError } from "../../Errors.ts";
+import { CliError, mapPlatformError } from "@/Errors.ts";
+
 import { codexHome } from "./Config.ts";
 
 /** Local identity for Codex's account UI; the proxy alone holds the actual Impact credential. */
@@ -66,5 +67,5 @@ export const impactCodexAuth = Effect.fn("impactCodexAuth")(function* (usage: Us
     }),
     { mode: 0o600 },
   );
-  return { directory, accountId: usage.account.id };
+  return directory;
 }, mapPlatformError("Cannot prepare the Codex home"));

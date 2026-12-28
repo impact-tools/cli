@@ -1,8 +1,9 @@
 import { Effect } from "effect";
 import { Argument, Command } from "effect/cli";
 
-import { mcpFile, readMcpSettings, setMcpServers } from "../config/Mcp.ts";
-import { CliError } from "../Errors.ts";
+import { CLIENTS } from "@/clients/Launch.ts";
+import { mcpFile, readMcpSettings, setMcpServers } from "@/config/Mcp.ts";
+import { CliError } from "@/Errors.ts";
 import {
   MCP_DOCS_URL,
   MCP_SERVER_CHOICE,
@@ -12,11 +13,10 @@ import {
   mcpLabels,
   mcpServerNamed,
   mcpUrl,
-} from "../setup/Mcp.ts";
-import { Output } from "../ui/Output.ts";
+} from "@/setup/Mcp.ts";
+import { Output } from "@/ui/Output.ts";
 
-/** The launches that add the enabled servers. */
-const LAUNCHES = "impact claude, impact codex, impact opencode and impact kilo";
+const LAUNCHES = new Intl.ListFormat("en-GB").format(CLIENTS.map((name) => `impact ${name}`));
 
 const names = Argument.String("server").pipe(
   Argument.variadic({ min: 1 }),
@@ -87,6 +87,6 @@ export const mcp = Command.make(
   }),
 ).pipe(
   Command.withSubcommands([enable, disable, list]),
-  Command.withDescription(`${mcpLabels(MCP_SERVER_IDS)} in impact claude, codex, opencode and kilo`),
+  Command.withDescription(`${mcpLabels(MCP_SERVER_IDS)} in ${LAUNCHES}`),
   Command.withShortDescription(`${mcpLabels(MCP_SERVER_IDS)} MCP servers`),
 );

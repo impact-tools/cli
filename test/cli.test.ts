@@ -10,9 +10,10 @@ import { promisify } from "node:util";
 import { parse } from "smol-toml";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import { CLIENTS } from "@/clients/Launch.ts";
+import { DEFAULT_MODEL } from "@/setup/Models.ts";
+
 import { version } from "../package.json";
-import { CLIENTS } from "../src/clients/Launch.ts";
-import { DEFAULT_MODEL } from "../src/setup/Models.ts";
 import { isolatedEnvironment } from "./support/Environment.ts";
 import { impactBody, key } from "./support/Impact.ts";
 
@@ -53,7 +54,8 @@ const impact = (args: string[], env: NodeJS.ProcessEnv = {}) => {
   });
 };
 
-describe("impact", () => {
+// A single end-to-end case can start several CLI processes and a proxy.
+describe("impact", { timeout: 20_000 }, () => {
   it("shows only the sign-in action on the guest landing", async () => {
     const result = await impact([], { IMPACT_API_KEY: "", FORCE_COLOR: "3", TERM: "xterm-256color" });
     expect(result.stdout).toContain("Sign in to continue");
@@ -217,7 +219,7 @@ describe("impact", () => {
     expect(result.stdout).toContain("Spending data unavailable");
     expect(result.stdout).not.toContain("Total: $0.00 USD");
     expect(result.stderr).toBe("");
-  }, 20_000);
+  });
 
   it.each([
     [{ balance: "12.345" }, "12.345"],

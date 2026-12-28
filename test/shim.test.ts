@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { resolveCommand } from "../src/clients/Shim.ts";
+import { resolveCommand } from "@/clients/Shim.ts";
 
 const npmShim = `@ECHO off
 SETLOCAL

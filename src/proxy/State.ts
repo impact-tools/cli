@@ -5,9 +5,9 @@ import { chmod, mkdir, readFile, rename, unlink, writeFile } from "node:fs/promi
 import { createServer } from "node:net";
 import { join } from "node:path";
 
-import { loopbackCertificate } from "../clients/codex/Tls.ts";
-import { configDirectory } from "../config/Credentials.ts";
-import { CliError } from "../Errors.ts";
+import { loopbackCertificate } from "@/clients/codex/Tls.ts";
+import { configDirectory } from "@/config/Credentials.ts";
+import { CliError } from "@/Errors.ts";
 
 export const proxyPaths = () => {
   const directory = join(configDirectory(), "proxy");

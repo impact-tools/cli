@@ -1,7 +1,7 @@
 import { Effect, type Redacted } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 
-import { Output } from "../ui/Output.ts";
+import { Output } from "@/ui/Output.ts";
 
 /** Where a key the CLI could not revoke is revoked by hand. */
 export const apiKeysPage = (baseUrl: string) => `${baseUrl}/api-keys`;

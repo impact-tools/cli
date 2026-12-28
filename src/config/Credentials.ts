@@ -2,7 +2,8 @@ import { Effect, FileSystem, Schema } from "effect";
 import envPaths from "env-paths";
 import { join, resolve } from "node:path";
 
-import { CliError, mapPlatformError } from "../Errors.ts";
+import { CliError, mapPlatformError } from "@/Errors.ts";
+
 import { apiKey, baseUrl, Connection, DEFAULT_BASE_URL } from "./Connection.ts";
 
 const ConnectionJson = Schema.fromJsonString(Connection);

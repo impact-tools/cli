@@ -1,6 +1,6 @@
 import { Effect, Schema } from "effect";
 
-import type { Connection } from "../config/Connection.ts";
+import type { Connection } from "@/config/Connection.ts";
 
 import { getJson } from "./Http.ts";
 

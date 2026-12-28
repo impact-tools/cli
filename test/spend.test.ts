@@ -4,12 +4,13 @@ import { HttpClient } from "effect/http";
 import { stripVTControlCharacters } from "node:util";
 import { vi } from "vitest";
 
-import type { Capabilities } from "../src/ui/Theme.ts";
+import type { Capabilities } from "@/ui/Theme.ts";
 
-import { fetchSpend } from "../src/api/Spend.ts";
-import { width } from "../src/ui/Layout.ts";
-import { makeOutput } from "../src/ui/Output.ts";
-import { renderSpend } from "../src/ui/Spend.ts";
+import { fetchSpend } from "@/api/Spend.ts";
+import { width } from "@/ui/Layout.ts";
+import { makeOutput } from "@/ui/Output.ts";
+import { renderSpend } from "@/ui/Spend.ts";
+
 import { connection, impactHttp, key, spend } from "./support/Impact.ts";
 
 const tty: Capabilities = { decorative: true, color: 24, unicode: true, width: 80 };

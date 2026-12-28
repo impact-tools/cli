@@ -1,9 +1,9 @@
 import { Effect, Stdio } from "effect";
 import { Prompt } from "effect/cli";
 
-import { readMcpSettings, saveMcpSettings } from "../config/Mcp.ts";
-import { MCP_DOCS_URL, MCP_SERVER_IDS, mcpEnable, mcpLabels } from "../setup/Mcp.ts";
-import { Output } from "../ui/Output.ts";
+import { readMcpSettings, saveMcpSettings } from "@/config/Mcp.ts";
+import { MCP_DOCS_URL, MCP_SERVER_IDS, mcpEnable, mcpLabels } from "@/setup/Mcp.ts";
+import { Output } from "@/ui/Output.ts";
 
 type Answer = "enable" | "later" | "never";
 

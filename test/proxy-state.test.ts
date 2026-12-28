@@ -2,7 +2,8 @@ import { Effect } from "effect";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { expect, it } from "vitest";
 
-import { createProxySetup, proxyPaths, requireSetup, upgradeProxySetup } from "../src/proxy/State.ts";
+import { createProxySetup, proxyPaths, requireSetup, upgradeProxySetup } from "@/proxy/State.ts";
+
 import { isolatedEnvironment } from "./support/Environment.ts";
 
 isolatedEnvironment();

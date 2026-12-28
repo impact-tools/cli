@@ -1,11 +1,11 @@
 import { Effect } from "effect";
 import { Command, Flag } from "effect/cli";
 
-import { fetchSpend } from "../api/Spend.ts";
-import { fetchUsage, planCreditsLeft, usageSummary, walletBalance } from "../api/Usage.ts";
-import { renderStatusLine } from "../clients/claude/StatusLine.ts";
-import { currentConnection } from "../config/Credentials.ts";
-import { Output } from "../ui/Output.ts";
+import { fetchSpend } from "@/api/Spend.ts";
+import { fetchUsage, planCreditsLeft, usageSummary, walletBalance } from "@/api/Usage.ts";
+import { renderStatusLine } from "@/clients/claude/StatusLine.ts";
+import { currentConnection } from "@/config/Credentials.ts";
+import { Output } from "@/ui/Output.ts";
 
 export const status = Command.make(
   "status",

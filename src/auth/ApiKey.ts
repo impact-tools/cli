@@ -1,8 +1,8 @@
 import { Effect, Redacted, Stdio, Stream } from "effect";
 import { Prompt } from "effect/cli";
 
-import { apiKey } from "../config/Connection.ts";
-import { CliError, mapPlatformError } from "../Errors.ts";
+import { apiKey } from "@/config/Connection.ts";
+import { CliError, mapPlatformError } from "@/Errors.ts";
 
 export const readKey = Effect.fn("readKey")(function* (fromStdin: boolean) {
   const stdio = yield* Stdio.Stdio;

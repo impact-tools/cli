@@ -20,7 +20,7 @@ const variants = (efforts: readonly string[]) => ({
 });
 
 /** A model definition in the provider format OpenCode and its fork Kilo share. */
-export function openCodeModel(model: SetupModel) {
+function openCodeModel(model: SetupModel) {
   const reasoning = reasons(model);
   const vision = hasVision(model);
   return {

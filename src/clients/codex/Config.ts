@@ -1,19 +1,17 @@
 import { Effect, FileSystem } from "effect";
-import { flattenObject, toMerged } from "es-toolkit";
+import { toMerged } from "es-toolkit";
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { parse, stringify } from "smol-toml";
 
-import { CliError, mapPlatformError } from "../../Errors.ts";
+import { CliError, mapPlatformError } from "@/Errors.ts";
+
 import { restoreCodexSessionAliases } from "./Sessions.ts";
 
 export const codexHome = () => resolve(process.env.CODEX_HOME ?? join(homedir(), ".codex"));
 
-/**
- * Writes a temporary profile: the user's `config.toml` with Impact's settings on top.
- * `overrides` carries the same settings as `-c` flags for commands without `--profile`.
- */
+/** Return the profile name, or write config.toml in the isolated home for app-server. */
 export const configureCodex = Effect.fn("configureCodex")(function* (
   model: string,
   catalog: unknown,
@@ -59,7 +57,6 @@ export const configureCodex = Effect.fn("configureCodex")(function* (
     features: { fast_mode: true, apps: false },
     ...(Object.keys(mcpServers).length === 0 ? {} : { mcp_servers: mcpServers }),
   };
-  const name = `impact-${randomUUID()}`;
   const merged = stringify(toMerged(existing, impact));
   if (target === "home") {
     if (resolve(directory) === codexHome())
@@ -69,14 +66,11 @@ export const configureCodex = Effect.fn("configureCodex")(function* (
     yield* fs.chmod(temporary, 0o600);
     yield* fs.writeFileString(temporary, merged);
     yield* fs.rename(temporary, join(directory, "config.toml"));
-    return { name, overrides: [] as string[] };
+    return;
   }
+  const name = `impact-${randomUUID()}`;
   const profilePath = join(directory, `${name}.config.toml`);
   yield* Effect.addFinalizer(() => fs.remove(profilePath, { force: true }).pipe(Effect.ignore));
   yield* fs.writeFileString(profilePath, merged, { mode: 0o600 });
-  const overrides = Object.entries(flattenObject(impact)).flatMap(([key, value]) => [
-    "-c",
-    `${key}=${JSON.stringify(value)}`,
-  ]);
-  return { name, overrides };
+  return name;
 }, mapPlatformError("Cannot write the Codex profile"));

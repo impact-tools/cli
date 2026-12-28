@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { ImpactRpcs } from "../src/schemas/Rpcs.ts";
+import { ImpactRpcs } from "@/schemas/Rpcs.ts";
 
 /**
  * `src/schemas` copies the gateway's public contract so the CLI builds on its own. Inside the

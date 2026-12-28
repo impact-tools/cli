@@ -1,32 +1,37 @@
 import { Effect, FileSystem } from "effect";
 import { randomUUID } from "node:crypto";
 import * as tls from "node:tls";
+import selfsigned from "selfsigned";
 
-import { mapPlatformError } from "../../Errors.ts";
-import { certificateValidity, issueCertificatePair } from "../../tls/Issue.ts";
+import { mapPlatformError } from "@/Errors.ts";
 
-/** A CA and the 127.0.0.1 certificate it signs; the CA key is discarded, so it can sign nothing else. */
+/** The CA signs one certificate for 127.0.0.1. Only the server keeps its private key. */
 export const loopbackCertificate = async (days: number) => {
+  const now = Date.now();
+  const options = {
+    keyType: "ec",
+    algorithm: "sha256",
+    notBeforeDate: new Date(now - 60_000),
+    notAfterDate: new Date(now + days * 86_400_000),
+  } as const;
   // Unique issuers keep TLS from selecting an obsolete key when bundles from several setups meet.
-  const { ca, leaf } = await issueCertificatePair(
-    certificateValidity(days),
-    {
-      commonName: `Impact local proxy ${randomUUID()}`,
-      extensions: [
-        { name: "basicConstraints", cA: true },
-        { name: "keyUsage", keyCertSign: true, cRLSign: true },
-      ],
-    },
-    {
-      commonName: "localhost",
-      extensions: [
-        { name: "basicConstraints", cA: false },
-        { name: "keyUsage", digitalSignature: true },
-        { name: "extKeyUsage", serverAuth: true },
-        { name: "subjectAltName", altNames: [{ type: 7, ip: "127.0.0.1" }] },
-      ],
-    },
-  );
+  const ca = await selfsigned.generate([{ name: "commonName", value: `Impact local proxy ${randomUUID()}` }], {
+    ...options,
+    extensions: [
+      { name: "basicConstraints", cA: true },
+      { name: "keyUsage", keyCertSign: true, cRLSign: true },
+    ],
+  });
+  const leaf = await selfsigned.generate([{ name: "commonName", value: "localhost" }], {
+    ...options,
+    ca: { key: ca.private, cert: ca.cert },
+    extensions: [
+      { name: "basicConstraints", cA: false },
+      { name: "keyUsage", digitalSignature: true },
+      { name: "extKeyUsage", serverAuth: true },
+      { name: "subjectAltName", altNames: [{ type: 7, ip: "127.0.0.1" }] },
+    ],
+  });
   return { ca: ca.cert, key: leaf.private, cert: leaf.cert };
 };
 

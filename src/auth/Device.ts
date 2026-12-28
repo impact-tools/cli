@@ -6,13 +6,14 @@ import { RpcClient, RpcSerialization } from "effect/rpc";
 import { hostname } from "node:os";
 import open from "open";
 
-import { USER_AGENT } from "../api/Http.ts";
-import { apiKey, type Connection } from "../config/Connection.ts";
-import { CliError } from "../Errors.ts";
-import { DEFAULT_FUNDING } from "../schemas/Billing.ts";
-import { ImpactRpcs } from "../schemas/Rpcs.ts";
-import { Output } from "../ui/Output.ts";
-import { withProgress } from "../ui/Progress.ts";
+import { USER_AGENT } from "@/api/Http.ts";
+import { apiKey, type Connection } from "@/config/Connection.ts";
+import { CliError } from "@/Errors.ts";
+import { DEFAULT_FUNDING } from "@/schemas/Billing.ts";
+import { ImpactRpcs } from "@/schemas/Rpcs.ts";
+import { Output } from "@/ui/Output.ts";
+import { withProgress } from "@/ui/Progress.ts";
+
 import { revokeOrWarn } from "./Revoke.ts";
 
 export const CLIENT_ID = "impact-cli";

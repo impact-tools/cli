@@ -5,14 +5,15 @@ import { Console, Effect, type FileSystem } from "effect";
 import { timingSafeEqual } from "node:crypto";
 import { existsSync } from "node:fs";
 
-import type { Connection } from "../config/Connection.ts";
+import type { Connection } from "@/config/Connection.ts";
+
+import { fetchUsage } from "@/api/Usage.ts";
+import { loginId } from "@/auth/Identity.ts";
+import { codexProxy, UpstreamError } from "@/clients/codex/Proxy.ts";
+import { configFile, daemonConnection } from "@/config/Credentials.ts";
+import { CliError } from "@/Errors.ts";
 
 import { version } from "../../package.json";
-import { fetchUsage } from "../api/Usage.ts";
-import { loginId } from "../auth/Identity.ts";
-import { codexProxy, UpstreamError } from "../clients/codex/Proxy.ts";
-import { configFile, daemonConnection } from "../config/Credentials.ts";
-import { CliError } from "../Errors.ts";
 import { controlAuthorization, proxyStatus, SHUTDOWN_PATH, STATUS_PATH, type ProxyStatus } from "./Control.ts";
 import { requireSetup, upgradeProxySetup } from "./State.ts";
 

@@ -7,10 +7,11 @@ import { randomUUID } from "node:crypto";
 import { createServer } from "node:https";
 import { urlToHttpOptions } from "node:url";
 
-import type { Connection } from "../../config/Connection.ts";
+import type { Connection } from "@/config/Connection.ts";
 
-import { CLI_VERSION, VERSION_HEADER } from "../../api/Http.ts";
-import { CliError } from "../../Errors.ts";
+import { CLI_VERSION, VERSION_HEADER } from "@/api/Http.ts";
+import { CliError } from "@/Errors.ts";
+
 import { isCodexRoute } from "./Routes.ts";
 
 export type Route = { readonly reply: unknown } | { readonly forward: string } | undefined;
@@ -83,6 +84,8 @@ export interface CodexProxyOptions {
   readonly control?: (request: IncomingMessage, response: ServerResponse) => boolean;
 }
 
+const PRIVATE_HEADERS = ["cookie", "chatgpt-account-id", "openai-organization", "x-api-key", "proxy-authorization"];
+
 const failure = (error: unknown) =>
   error instanceof UpstreamError ? error : new UpstreamError(502, "Cannot reach Impact.");
 
@@ -112,12 +115,10 @@ export const codexProxy = Effect.fn("codexProxy")(function* (
     if (connection) request.setHeader("authorization", `Bearer ${Redacted.value(connection.apiKey)}`);
     else request.removeHeader("authorization");
     request.setHeader(VERSION_HEADER, CLI_VERSION);
-    for (const header of ["cookie", "chatgpt-account-id", "openai-organization", "x-api-key", "proxy-authorization"])
-      request.removeHeader(header);
+    for (const header of PRIVATE_HEADERS) request.removeHeader(header);
   };
   const prepareForward = (request: IncomingMessage, connection: Connection) => {
-    for (const header of ["cookie", "chatgpt-account-id", "openai-organization", "x-api-key", "proxy-authorization"])
-      delete request.headers[header];
+    for (const header of PRIVATE_HEADERS) delete request.headers[header];
     request.headers.authorization = `Bearer ${Redacted.value(connection.apiKey)}`;
     request.headers[VERSION_HEADER] = CLI_VERSION;
     // http-proxy skips proxyReq when Expect is present; credentials must already be safe.

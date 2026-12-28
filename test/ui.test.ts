@@ -4,14 +4,14 @@ import { TestClock } from "effect/testing";
 import { stripVTControlCharacters } from "node:util";
 import { describe, expect, it, vi } from "vitest";
 
-import { CLIENTS } from "../src/clients/Launch.ts";
-import { command } from "../src/Command.ts";
-import { heading, rows, width, wrap } from "../src/ui/Layout.ts";
-import { logo } from "../src/ui/Logo.ts";
-import { makeOutput, Output } from "../src/ui/Output.ts";
-import { withProgress } from "../src/ui/Progress.ts";
-import { capabilities, clean, paint, promptTheme, type Capabilities } from "../src/ui/Theme.ts";
-import { welcome } from "../src/ui/Welcome.ts";
+import { CLIENTS } from "@/clients/Launch.ts";
+import { command } from "@/Command.ts";
+import { heading, rows, width, wrap } from "@/ui/Layout.ts";
+import { logo } from "@/ui/Logo.ts";
+import { makeOutput, Output } from "@/ui/Output.ts";
+import { withProgress } from "@/ui/Progress.ts";
+import { capabilities, clean, paint, promptTheme, type Capabilities } from "@/ui/Theme.ts";
+import { welcome } from "@/ui/Welcome.ts";
 
 const tty: Capabilities = { decorative: true, color: 24, unicode: true, width: 80 };
 const plain: Capabilities = { decorative: false, color: 0, unicode: false, width: 80 };

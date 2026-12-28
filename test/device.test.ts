@@ -9,12 +9,13 @@ import { type AddressInfo } from "node:net";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
+import * as Http from "@/api/Http.ts";
+import { createDeviceClient, waitForDeviceToken } from "@/auth/Device.ts";
+import { command } from "@/Command.ts";
+import { ApiKey, CreatedApiKey, DEFAULT_FUNDING, type KeyTools } from "@/schemas/Billing.ts";
+import { makeOutput, Output } from "@/ui/Output.ts";
+
 import { version } from "../package.json";
-import * as Http from "../src/api/Http.ts";
-import { createDeviceClient, waitForDeviceToken } from "../src/auth/Device.ts";
-import { command } from "../src/Command.ts";
-import { ApiKey, CreatedApiKey, DEFAULT_FUNDING, type KeyTools } from "../src/schemas/Billing.ts";
-import { makeOutput, Output } from "../src/ui/Output.ts";
 import { isolatedEnvironment } from "./support/Environment.ts";
 import { catalog } from "./support/Impact.ts";
 

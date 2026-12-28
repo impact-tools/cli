@@ -1,12 +1,13 @@
 import { Effect, Option, Stdio } from "effect";
 import { Command, Flag, Prompt } from "effect/cli";
 
+import { CliError } from "@/Errors.ts";
+import { proxyStatus, startProxy, stopProxy, type ProxyStatus } from "@/proxy/Control.ts";
+import { serveProxy } from "@/proxy/Daemon.ts";
+import { createProxySetup, readProxySetup, requireSetup, upgradeProxySetup, type ProxySetup } from "@/proxy/State.ts";
+import { Output } from "@/ui/Output.ts";
+
 import { version } from "../../package.json";
-import { CliError } from "../Errors.ts";
-import { proxyStatus, startProxy, stopProxy, type ProxyStatus } from "../proxy/Control.ts";
-import { serveProxy } from "../proxy/Daemon.ts";
-import { createProxySetup, readProxySetup, requireSetup, upgradeProxySetup, type ProxySetup } from "../proxy/State.ts";
-import { Output } from "../ui/Output.ts";
 
 const date = (value: string) => new Date(value).toISOString().slice(0, 10);
 

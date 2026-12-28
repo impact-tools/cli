@@ -2,8 +2,8 @@ import { NodeServices } from "@effect/platform-node";
 import { Effect, Option } from "effect";
 import { expect, it, vi } from "vitest";
 
-import * as Http from "../src/api/Http.ts";
-import { checkForUpdate, isNewerRelease } from "../src/api/Update.ts";
+import * as Http from "@/api/Http.ts";
+import { checkForUpdate, isNewerRelease } from "@/api/Update.ts";
 
 it.each([
   ["0.1.0", "0.1.1", true],

@@ -1,11 +1,11 @@
 import { Effect } from "effect";
 import { Command } from "effect/cli";
 
-import { countModels } from "../api/Models.ts";
-import { findExecutable } from "../clients/Client.ts";
-import { CLIENTS } from "../clients/Launch.ts";
-import { configDirectory, currentConnection } from "../config/Credentials.ts";
-import { Output } from "../ui/Output.ts";
+import { countModels } from "@/api/Models.ts";
+import { findExecutable } from "@/clients/Client.ts";
+import { CLIENTS } from "@/clients/Launch.ts";
+import { configDirectory, currentConnection } from "@/config/Credentials.ts";
+import { Output } from "@/ui/Output.ts";
 
 type Row = readonly [string, string];
 

@@ -1,14 +1,15 @@
 import { Effect } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-import type { Connection } from "../config/Connection.ts";
+import type { Connection } from "@/config/Connection.ts";
 
-import { CliError, mapPlatformError } from "../Errors.ts";
-import { prepareClaude } from "./claude/Prepare.ts";
+import { prepareClaude } from "@/clients/claude/Prepare.ts";
+import { prepareCodex } from "@/clients/codex/Prepare.ts";
+import { prepareKilo, prepareOpenCode } from "@/clients/opencode/Prepare.ts";
+import { CliError, mapPlatformError } from "@/Errors.ts";
+
 import { executableVariable, findExecutable } from "./Client.ts";
-import { prepareCodex } from "./codex/Prepare.ts";
 import { offerMcp } from "./McpOffer.ts";
-import { prepareKilo, prepareOpenCode } from "./opencode/Prepare.ts";
 import { resolveCommand } from "./Shim.ts";
 
 export const clients = {

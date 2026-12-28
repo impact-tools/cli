@@ -1,8 +1,9 @@
 import { Schema, type Duration } from "effect";
 
-import type { Connection } from "../config/Connection.ts";
+import type { Connection } from "@/config/Connection.ts";
 
-import { UsagePlanCredits } from "../schemas/V1.ts";
+import { UsagePlanCredits } from "@/schemas/V1.ts";
+
 import { getJson } from "./Http.ts";
 
 const Usage = Schema.Struct({

@@ -8,10 +8,10 @@ import { createServer, type IncomingHttpHeaders } from "node:http";
 import { request } from "node:https";
 import { join } from "node:path";
 
-import { CLI_VERSION, VERSION_HEADER } from "../src/api/Http.ts";
-import { codexProxy, route } from "../src/clients/codex/Proxy.ts";
-import { CLOSED_CODEX_ROUTES, CODEX_ROUTES } from "../src/clients/codex/Routes.ts";
-import { loopbackCertificate } from "../src/clients/codex/Tls.ts";
+import { CLI_VERSION, VERSION_HEADER } from "@/api/Http.ts";
+import { codexProxy, route } from "@/clients/codex/Proxy.ts";
+import { CODEX_ROUTES } from "@/clients/codex/Routes.ts";
+import { loopbackCertificate } from "@/clients/codex/Tls.ts";
 
 const server = join(import.meta.dirname, "../../packages/server/src/v1");
 const gateway = join(import.meta.dirname, "../../packages/gateway/src/providers/chatgpt/Native.ts");
@@ -55,6 +55,28 @@ const serverRoutes = () => {
     }
   }
   return [...routes].sort();
+};
+
+/** API paths outside the Codex allowlist. A final wildcard covers every path below it. */
+const CLOSED_CODEX_ROUTES: Readonly<Record<string, string>> = {
+  "/v1/chat/completions": "Codex speaks only the Responses API",
+  "/v1/messages": "Codex speaks only the Responses API",
+  "/v1/messages/count_tokens": "Codex speaks only the Responses API",
+  // One model's read, and its Gemini API calls (`POST /v1/models/{model}:generateContent` and the rest).
+  "/v1/models/*": "Codex reads the whole catalog and does not call the Gemini API",
+  "/v1/usage": "the CLI reads the balance itself; Codex polls /api/codex/usage",
+  "/v1/usage/spend": "spending is shown by impact status",
+  "/v1/keys/self/revoke": "a client must never revoke the key it runs on",
+  "/v1beta/*": "Codex does not call the Gemini API",
+  "/v1/videos/*": "Codex does not call the Videos API",
+  "/v1/embeddings": "Codex does not call the Embeddings API",
+  "/v1/audio/*": "Codex does not call the Audio API",
+  "/v1/alpha/*": "server-side context management is off on Impact",
+  "/v1/pricing/new-api": "a public price list for trackers; no client calls it",
+  "/v1/dashboard/billing/*": "balance probes of New API and one-api relays; no client calls them",
+  "/v1/key": "a reseller's client key reads its own balance; no client calls it",
+  "/v1/reseller/*": "a reseller's provisioning API, called with a management key from its own server",
+  "/backend-api/codex/alpha/*": "server-side context management is off on Impact",
 };
 
 const closedBy = (closed: Readonly<Record<string, string>>, path: string) =>

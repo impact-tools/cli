@@ -1,15 +1,15 @@
 import { assert, describe, it } from "@effect/vitest";
 import { parse } from "smol-toml";
 
-import type { SetupModel } from "../src/setup/Models.ts";
+import type { SetupModel } from "@/setup/Models.ts";
 
-import { CLIENTS } from "../src/clients/Launch.ts";
-import { claudeSettings } from "../src/setup/Claude.ts";
-import { DEFAULT_MODEL, SMALL_MODEL } from "../src/setup/Models.ts";
-import { openCodeConfig } from "../src/setup/OpenCode.ts";
-import { SETUP_TOOL_IDS, setupInputs, setupMethods, setupSteps } from "../src/setup/Setup.ts";
-import { exportLines, PLATFORMS, quote } from "../src/setup/Shell.ts";
-import { KEY_PLACEHOLDER, type SetupOptions, type SetupStep } from "../src/setup/Steps.ts";
+import { CLIENTS } from "@/clients/Launch.ts";
+import { claudeSettings } from "@/setup/Claude.ts";
+import { DEFAULT_MODEL, SMALL_MODEL } from "@/setup/Models.ts";
+import { openCodeConfig } from "@/setup/OpenCode.ts";
+import { SETUP_TOOL_IDS, setupInputs, setupMethods, setupSteps } from "@/setup/Setup.ts";
+import { exportLines, PLATFORMS, quote } from "@/setup/Shell.ts";
+import { KEY_PLACEHOLDER, type SetupOptions, type SetupStep } from "@/setup/Steps.ts";
 
 const model = (id: string, overrides: Partial<SetupModel> = {}): SetupModel => ({
   id,

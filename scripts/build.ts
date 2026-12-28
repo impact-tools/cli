@@ -1,7 +1,7 @@
 import { chmod, mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
-const root = fileURLToPath(new URL("./", import.meta.url));
+const root = fileURLToPath(new URL("../", import.meta.url));
 const compile = process.argv.includes("--compile");
 const outfile = `${root}dist/impact${compile && process.platform === "win32" ? ".exe" : compile ? "" : ".js"}`;
 await mkdir(`${root}dist`, { recursive: true });

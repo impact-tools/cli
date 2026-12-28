@@ -1,8 +1,8 @@
 import { Console, Effect, Redacted } from "effect";
 import { Command } from "effect/cli";
 
-import { renderStatusLine } from "../clients/claude/StatusLine.ts";
-import { currentConnection } from "../config/Credentials.ts";
+import { renderStatusLine } from "@/clients/claude/StatusLine.ts";
+import { currentConnection } from "@/config/Credentials.ts";
 
 const printToken = () =>
   currentConnection.pipe(Effect.flatMap((connection) => Console.log(Redacted.value(connection.apiKey))));

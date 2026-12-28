@@ -5,8 +5,8 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { request } from "node:https";
 
-import { codexProxy } from "../../src/clients/codex/Proxy.ts";
-import { codexCaBundle, loopbackCertificate } from "../../src/clients/codex/Tls.ts";
+import { codexProxy } from "@/clients/codex/Proxy.ts";
+import { codexCaBundle, loopbackCertificate } from "@/clients/codex/Tls.ts";
 
 const upstream = createServer((_req, res) => res.end("proxied"));
 upstream.listen(0, "127.0.0.1");

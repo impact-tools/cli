@@ -4,9 +4,10 @@ import { Effect, Layer, Schema } from "effect";
 import { readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { parseClaudeArgs } from "../src/clients/claude/Config.ts";
-import { claudeModels, modelWindows, selectedModel, unknownModelContext } from "../src/clients/claude/Models.ts";
-import { prepareClaude } from "../src/clients/claude/Prepare.ts";
+import { parseClaudeArgs } from "@/clients/claude/Config.ts";
+import { claudeModels, modelWindows, selectedModel, unknownModelContext } from "@/clients/claude/Models.ts";
+import { prepareClaude } from "@/clients/claude/Prepare.ts";
+
 import { isolatedEnvironment } from "./support/Environment.ts";
 import { catalog, connection, impactHttp, key } from "./support/Impact.ts";
 

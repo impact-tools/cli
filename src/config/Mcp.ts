@@ -1,25 +1,21 @@
 import { Effect, FileSystem, Schema } from "effect";
 import { join } from "node:path";
 
-import { mapPlatformError } from "../Errors.ts";
-import { MCP_SERVER_IDS, type McpServer, mcpServerNamed } from "../setup/Mcp.ts";
+import { mapPlatformError } from "@/Errors.ts";
+import { MCP_SERVER_IDS, type McpServer, mcpServerNamed } from "@/setup/Mcp.ts";
+
 import { configDirectory } from "./Credentials.ts";
 
 /** Which of Impact's MCP servers launches add, and whether the one-time offer was answered for good. */
-const McpSettings = Schema.Struct({
-  enabled: Schema.Array(Schema.Literals(MCP_SERVER_IDS)),
-  /** The servers the offer asked about and the reader said never to ask again. */
-  dismissed: Schema.Array(Schema.Literals(MCP_SERVER_IDS)),
-});
-export type McpSettings = typeof McpSettings.Type;
+interface McpSettings {
+  readonly enabled: readonly McpServer[];
+  readonly dismissed: readonly McpServer[];
+}
 
 /** Accept old names so a retired server doesn't invalidate the rest of the file. */
-const SavedSettings = Schema.Struct({
-  enabled: Schema.Array(Schema.String),
-  dismissed: Schema.Array(Schema.String),
-});
-
-const McpJson = Schema.fromJsonString(SavedSettings);
+const McpJson = Schema.fromJsonString(
+  Schema.Struct({ enabled: Schema.Array(Schema.String), dismissed: Schema.Array(Schema.String) }),
+);
 
 const NONE: McpSettings = { enabled: [], dismissed: [] };
 
@@ -63,10 +59,6 @@ export const enabledMcpServers = Effect.map(readMcpSettings, (settings): readonl
 /** Turns `servers` on or off and saves the result. */
 export const setMcpServers = Effect.fn("setMcpServers")(function* (servers: readonly McpServer[], on: boolean) {
   const saved = yield* readMcpSettings;
-  const enabled = on
-    ? [...new Set([...saved.enabled, ...servers])]
-    : saved.enabled.filter((server) => !servers.includes(server));
-  const next = { ...saved, enabled };
-  yield* saveMcpSettings(next);
-  return next;
+  const enabled = on ? [...saved.enabled, ...servers] : saved.enabled.filter((server) => !servers.includes(server));
+  yield* saveMcpSettings({ ...saved, enabled });
 });

@@ -4,7 +4,7 @@ import { Effect, Redacted } from "effect";
 import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 
-import { apiKey, baseUrl } from "../src/config/Connection.ts";
+import { apiKey, baseUrl } from "@/config/Connection.ts";
 import {
   configDirectory,
   currentConnection,
@@ -13,7 +13,8 @@ import {
   removeConnection,
   resolveEndpoint,
   saveConnection,
-} from "../src/config/Credentials.ts";
+} from "@/config/Credentials.ts";
+
 import { isolatedEnvironment } from "./support/Environment.ts";
 import { key } from "./support/Impact.ts";
 

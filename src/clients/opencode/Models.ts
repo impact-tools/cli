@@ -5,7 +5,6 @@ import type { Connection } from "../../config/Connection.ts";
 import { getJson } from "../../api/Http.ts";
 import { CliError } from "../../Errors.ts";
 import { fromModelList } from "../../setup/Models.ts";
-import { openCodeModel } from "../../setup/OpenCode.ts";
 
 const Tokens = Schema.Int.check(Schema.isGreaterThan(0));
 const Price = Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0));
@@ -37,9 +36,3 @@ export const impactModels = Effect.fn("impactModels")(function* (connection: Con
   if (catalog.data.length === 0) return yield* new CliError({ message: "Impact has no enabled models." });
   return fromModelList(catalog.data);
 });
-
-/** Model definitions in the provider format OpenCode and its fork Kilo share, by id. */
-export const openCodeModels = (connection: Connection) =>
-  impactModels(connection).pipe(
-    Effect.map((models) => Object.fromEntries(models.map((model) => [model.id, openCodeModel(model)]))),
-  );

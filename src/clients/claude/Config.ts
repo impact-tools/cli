@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 
-import { CliError, mapPlatformError } from "../../Errors.ts";
+import { CliError, mapPlatformError } from "@/Errors.ts";
 
 const Settings = Schema.Record(Schema.String, Schema.Unknown);
 type Settings = typeof Settings.Type;

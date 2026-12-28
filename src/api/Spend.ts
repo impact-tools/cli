@@ -1,8 +1,9 @@
 import type { Duration } from "effect";
 
-import type { Connection } from "../config/Connection.ts";
+import type { Connection } from "@/config/Connection.ts";
 
-import { UsageSpend } from "../schemas/Spend.ts";
+import { UsageSpend } from "@/schemas/Spend.ts";
+
 import { getJson } from "./Http.ts";
 
 export const fetchSpend = (connection: Connection, timeout?: Duration.Input) =>

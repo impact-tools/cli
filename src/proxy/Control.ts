@@ -5,12 +5,13 @@ import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { dirname } from "node:path";
 
-import type { Connection } from "../config/Connection.ts";
+import type { Connection } from "@/config/Connection.ts";
 
-import { loginId } from "../auth/Identity.ts";
-import { configFile } from "../config/Credentials.ts";
-import { CliError } from "../Errors.ts";
-import { selfCommand } from "../process/Self.ts";
+import { loginId } from "@/auth/Identity.ts";
+import { configFile } from "@/config/Credentials.ts";
+import { CliError } from "@/Errors.ts";
+import { selfCommand } from "@/process/Self.ts";
+
 import { requireSetup, upgradeProxySetup, type ProxyConfig, type ProxySetup } from "./State.ts";
 
 export const ProxyStatus = Schema.Struct({

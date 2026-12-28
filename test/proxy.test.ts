@@ -13,8 +13,8 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { expect, it, vi } from "vitest";
 
-import { codexProxy } from "../src/clients/codex/Proxy.ts";
-import { codexCaBundle, loopbackCertificate } from "../src/clients/codex/Tls.ts";
+import { codexProxy } from "@/clients/codex/Proxy.ts";
+import { codexCaBundle, loopbackCertificate } from "@/clients/codex/Tls.ts";
 
 it("forwards through the bundled Codex proxy on Node when deprecated API calls are fatal", async () => {
   const directory = await mkdtemp(join(tmpdir(), "impact-proxy-node-test-"));

@@ -2,10 +2,12 @@ import { NodeServices } from "@effect/platform-node";
 import { assert, describe, expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 
-import { openCodeModels } from "../src/clients/opencode/Models.ts";
-import { prepareKilo, prepareOpenCode } from "../src/clients/opencode/Prepare.ts";
-import { MODEL_EFFORTS } from "../src/schemas/ModelVocabulary.ts";
-import { DEFAULT_MODEL, SMALL_MODEL } from "../src/setup/Models.ts";
+import { impactModels } from "@/clients/opencode/Models.ts";
+import { prepareKilo, prepareOpenCode } from "@/clients/opencode/Prepare.ts";
+import { MODEL_EFFORTS } from "@/schemas/ModelVocabulary.ts";
+import { DEFAULT_MODEL, SMALL_MODEL } from "@/setup/Models.ts";
+import { openCodeProvider } from "@/setup/OpenCode.ts";
+
 import { isolatedEnvironment } from "./support/Environment.ts";
 import { catalog, connection, impactHttp, key } from "./support/Impact.ts";
 
@@ -89,10 +91,14 @@ describe.each([
 });
 
 describe("OpenCode model discovery", () => {
+  const providerModels = impactModels(connection).pipe(
+    Effect.map((models) => openCodeProvider(models, `${connection.baseUrl}/v1`).models),
+  );
+
   it.effect("exposes advertised reasoning efforts and disables every other effort", () =>
     Effect.gen(function* () {
       const advertised = ["low", "medium", "high", "xhigh", "max"] as const;
-      const models = yield* openCodeModels(connection);
+      const models = yield* providerModels;
       assert.deepStrictEqual(
         models["claude-opus-5-5"]!.variants,
         Object.fromEntries(
@@ -121,7 +127,7 @@ describe("OpenCode model discovery", () => {
 
   it.effect("maps live rates, context limits and model capabilities", () =>
     Effect.gen(function* () {
-      const models = yield* openCodeModels(connection);
+      const models = yield* providerModels;
       expect(models["claude-sonnet-5-5"]).toMatchObject({
         id: "claude-sonnet-5-5",
         name: "Sonnet 5.5",
@@ -136,7 +142,7 @@ describe("OpenCode model discovery", () => {
 
   it.effect("does not advertise images, tools or reasoning for a text-only model", () =>
     Effect.gen(function* () {
-      const models = yield* openCodeModels(connection);
+      const models = yield* providerModels;
       const model = models["custom-text"]!;
       assert.strictEqual(model.name, "custom-text");
       assert.isFalse(model.attachment);
@@ -165,14 +171,14 @@ describe("OpenCode model discovery", () => {
 
   it.effect("fails when no models are enabled", () =>
     Effect.gen(function* () {
-      const error = yield* Effect.flip(openCodeModels(connection));
+      const error = yield* Effect.flip(impactModels(connection));
       assert.strictEqual(error.message, "Impact has no enabled models.");
     }).pipe(Effect.provide(impactHttp(() => Response.json({ data: [] })))),
   );
 
   it.effect("rejects catalog prices with unsupported units", () =>
     Effect.gen(function* () {
-      const error = yield* Effect.flip(openCodeModels(connection));
+      const error = yield* Effect.flip(impactModels(connection));
       assert.strictEqual(error.message, "Impact returned an invalid OpenCode model catalog.");
     }).pipe(
       Effect.provide(

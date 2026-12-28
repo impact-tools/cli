@@ -3,16 +3,17 @@ import { NodeRuntime, NodeServices } from "@effect/platform-node";
 import { Console, Effect } from "effect";
 import { CliOutput, Command, Prompt } from "effect/cli";
 
+import * as Http from "@/api/Http.ts";
+import { checkForUpdate } from "@/api/Update.ts";
+import { clientArguments } from "@/commands/Client.ts";
+import { welcomeAccount } from "@/ui/Account.ts";
+import { makeFormatter } from "@/ui/Help.ts";
+import { makeOutput, Output } from "@/ui/Output.ts";
+import { promptTheme } from "@/ui/Theme.ts";
+import { welcome } from "@/ui/Welcome.ts";
+
 import { version } from "../package.json";
-import * as Http from "./api/Http.ts";
-import { checkForUpdate } from "./api/Update.ts";
 import { command } from "./Command.ts";
-import { clientArguments } from "./commands/Client.ts";
-import { welcomeAccount } from "./ui/Account.ts";
-import { makeFormatter } from "./ui/Help.ts";
-import { makeOutput, Output } from "./ui/Output.ts";
-import { promptTheme } from "./ui/Theme.ts";
-import { welcome } from "./ui/Welcome.ts";
 
 if (process.env.IMPACT_LAUNCH_CWD) process.chdir(process.env.IMPACT_LAUNCH_CWD);
 

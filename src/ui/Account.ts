@@ -1,9 +1,9 @@
 import { Effect, Option } from "effect";
 
-import type { WelcomeAccount } from "./Welcome.ts";
+import { accountSummary, fetchUsage } from "@/api/Usage.ts";
+import { currentConnection } from "@/config/Credentials.ts";
 
-import { accountSummary, fetchUsage } from "../api/Usage.ts";
-import { currentConnection } from "../config/Credentials.ts";
+import type { WelcomeAccount } from "./Welcome.ts";
 
 // Only the bare landing screen reads this optional summary; helpers and help never make this request.
 export const welcomeAccount = Effect.gen(function* () {

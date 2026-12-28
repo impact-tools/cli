@@ -3,12 +3,13 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import type { Connection } from "../../config/Connection.ts";
-import type { StatusLine } from "./Config.ts";
+import type { Connection } from "@/config/Connection.ts";
 
-import { accountSummary, fetchUsage } from "../../api/Usage.ts";
-import { mapPlatformError } from "../../Errors.ts";
-import { helperCommand } from "../../process/Self.ts";
+import { accountSummary, fetchUsage } from "@/api/Usage.ts";
+import { mapPlatformError } from "@/Errors.ts";
+import { helperCommand } from "@/process/Self.ts";
+
+import type { StatusLine } from "./Config.ts";
 
 const Snapshot = Schema.Struct({ line: Schema.String, command: Schema.optional(Schema.String) });
 

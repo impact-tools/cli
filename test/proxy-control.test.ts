@@ -5,9 +5,9 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { ProxySetup } from "../src/proxy/State.ts";
+import type { ProxySetup } from "@/proxy/State.ts";
 
-import { daemonEnvironment, SHUTDOWN_PATH, STATUS_PATH, stopProxy } from "../src/proxy/Control.ts";
+import { daemonEnvironment, SHUTDOWN_PATH, STATUS_PATH, stopProxy } from "@/proxy/Control.ts";
 
 const identity = (pid = process.pid + 1) => ({
   pid,

@@ -1,14 +1,14 @@
 import { Effect, Option, Redacted } from "effect";
 import { Command, Flag } from "effect/cli";
 
-import type { Connection } from "../config/Connection.ts";
+import type { Connection } from "@/config/Connection.ts";
 
-import { countModels } from "../api/Models.ts";
-import { readKey } from "../auth/ApiKey.ts";
-import { deviceLogin } from "../auth/Device.ts";
-import { apiKeysPage, revokeOrWarn } from "../auth/Revoke.ts";
-import { readConnection, removeConnection, resolveEndpoint, saveConnection } from "../config/Credentials.ts";
-import { Output } from "../ui/Output.ts";
+import { countModels } from "@/api/Models.ts";
+import { readKey } from "@/auth/ApiKey.ts";
+import { deviceLogin } from "@/auth/Device.ts";
+import { apiKeysPage, revokeOrWarn } from "@/auth/Revoke.ts";
+import { readConnection, removeConnection, resolveEndpoint, saveConnection } from "@/config/Credentials.ts";
+import { Output } from "@/ui/Output.ts";
 
 const sameKey = (left: Connection, right: Connection) =>
   left.baseUrl === right.baseUrl && Redacted.value(left.apiKey) === Redacted.value(right.apiKey);
@@ -28,10 +28,11 @@ export const login = Command.make(
     const output = yield* Output;
     yield* output.start("Sign in");
     const override = Option.getOrUndefined(options.endpoint) ?? process.env.IMPACT_BASE_URL;
-    // The login this one replaces, whatever its endpoint; an unreadable file has no key to revoke.
-    const replaced = yield* readConnection.pipe(Effect.orElseSucceed(() => undefined));
-    const saved = override === undefined ? yield* readConnection : undefined;
-    const endpoint = yield* resolveEndpoint(saved, override);
+    // An explicit endpoint lets login repair an unreadable credentials file.
+    const replaced = yield* override === undefined
+      ? readConnection
+      : readConnection.pipe(Effect.orElseSucceed(() => undefined));
+    const endpoint = yield* resolveEndpoint(replaced, override);
     let connection: Connection;
     let models: number;
     if (options.apiKey || options.keyStdin) {
