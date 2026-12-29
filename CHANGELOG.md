@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.18.1](https://github.com/impact-tools/cli/compare/v0.18.0...v0.18.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **cli:** align key responses with the backward-compatible public contract ([2189980](https://github.com/impact-tools/cli/commit/21899803ac6b3e51def463c7f31c5cb4093d48bc))
+* **cli:** configure X Search without exposing the web search MCP tool ([85eda59](https://github.com/impact-tools/cli/commit/85eda5978fbcb6ff6eec7dc2842d95e246ce811b))
+* **cli:** read key info without the retired client flag and track server ingress routes ([8c7ccd2](https://github.com/impact-tools/cli/commit/8c7ccd2c5473e633501aec3d335b29af2cb20fe3))
+
 ## [0.18.0](https://github.com/impact-tools/cli/compare/v0.17.0...v0.18.0) (2026-12-28)
 
 
