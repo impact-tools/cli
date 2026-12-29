@@ -37,18 +37,29 @@ describe("MCP settings", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.effect("resolve the X Search alias in saved settings and IMPACT_MCP", () =>
+  it.effect("read combined search settings as X Search without adding a duplicate", () =>
     Effect.gen(function* () {
       yield* Effect.promise(() =>
         writeFile(
           join(environment.directory, "mcp.json"),
-          JSON.stringify({ enabled: ["context7"], dismissed: ["x-search"] }),
+          JSON.stringify({ enabled: ["context7"], dismissed: ["search", "x-search"] }),
         ),
       );
-      assert.deepStrictEqual(yield* readMcpSettings, { enabled: ["context7"], dismissed: ["search"] });
+      assert.deepStrictEqual(yield* readMcpSettings, { enabled: ["context7"], dismissed: ["x-search"] });
       assert.deepStrictEqual(yield* enabledMcpServers, ["context7"]);
-      process.env.IMPACT_MCP = "x-search";
-      assert.deepStrictEqual(yield* enabledMcpServers, ["search"]);
+      process.env.IMPACT_MCP = "search,x-search";
+      assert.deepStrictEqual(yield* enabledMcpServers, ["x-search"]);
+      delete process.env.IMPACT_MCP;
+      yield* Effect.promise(() =>
+        writeFile(
+          join(environment.directory, "mcp.json"),
+          JSON.stringify({ enabled: ["search", "firecrawl"], dismissed: [] }),
+        ),
+      );
+      assert.deepStrictEqual(yield* enabledMcpServers, ["firecrawl", "x-search"]);
+      yield* setMcpServers(["studio"], true);
+      const saved = JSON.parse(yield* Effect.promise(() => readFile(join(environment.directory, "mcp.json"), "utf8")));
+      assert.deepStrictEqual(saved.enabled, ["firecrawl", "x-search", "studio"]);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
@@ -110,13 +121,15 @@ describe("MCP in launches", () => {
     for (const server of Object.values(MCP_SERVERS)) {
       assert.deepStrictEqual(route(`/p${server.path}`, "/p"), { forward: server.path });
     }
+    assert.deepStrictEqual(route("/p/mcp/x-search", "/p"), { forward: "/mcp/x-search" });
+    assert.isUndefined(route("/p/mcp/search", "/p"));
     assert.isUndefined(route("/p/mcp/other", "/p"));
   });
 
   it("builds Claude's config for several servers at one origin", () => {
     assert.deepStrictEqual(
-      Object.keys(claudeMcpConfig(["context7", "firecrawl", "search"], "https://x", "h").mcpServers),
-      ["context7", "firecrawl", "search"],
+      Object.keys(claudeMcpConfig(["context7", "firecrawl", "x-search"], "https://x", "h").mcpServers),
+      ["context7", "firecrawl", "x-search"],
     );
   });
 });
@@ -125,6 +138,9 @@ describe("manual MCP setup", () => {
   it.each(MCP_TOOLS)("%s gets steps that name every server and parse", (tool) => {
     const steps = mcpSteps(tool, MCP_SERVER_IDS, { models: [], apiKey: key, platform: "unix" });
     const text = JSON.stringify(steps);
+    assert.include(text, "/mcp/x-search");
+    assert.include(text, "/mcp/firecrawl");
+    assert.notInclude(text, "/mcp/search");
     for (const server of Object.values(MCP_SERVERS)) assert.include(text, server.path);
     for (const step of steps) if (step.kind === "code" && step.language === "json") JSON.parse(step.code);
   });
@@ -132,16 +148,17 @@ describe("manual MCP setup", () => {
 
 describe("impact mcp", () => {
   it("turns servers on, lists them and refuses an unknown one", async () => {
-    const enabled = await impact(["mcp", "enable", "context7", "search"]);
-    assert.include(enabled.stdout, "Context7 and Search on:");
+    const enabled = await impact(["mcp", "enable", "context7", "search", "x-search"]);
+    assert.include(enabled.stdout, "Context7 and X Search on:");
     assert.include(enabled.stdout, "add them from the next launch");
     const listed = await impact(["mcp", "list"]);
     assert.include(listed.stdout, "context7: on");
     assert.include(listed.stdout, "firecrawl: off");
-    assert.include(listed.stdout, "search: on");
+    assert.include(listed.stdout, "x-search: on");
+    assert.notMatch(listed.stdout, /^search:/mu);
     const error = await impact(["mcp", "enable", "nope"]).catch((failure: { stderr: string }) => failure);
     assert.include("stderr" in error ? error.stderr : "", "Unknown MCP server nope.");
-    await impact(["mcp", "disable", "context7", "search"]);
+    await impact(["mcp", "disable", "context7", "x-search"]);
     assert.include((await impact(["mcp", "list"])).stdout, "context7: off");
     assert.include((await impact(["mcp", "enable", "firecrawl"])).stdout, "add it from the next launch");
     // Six launches of the CLI in one test: under a loaded machine, past the default timeout.

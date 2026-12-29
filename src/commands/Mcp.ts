@@ -28,7 +28,7 @@ const parseServers = (values: readonly string[]) =>
     const unknown = values.filter((value) => mcpServerNamed(value) === undefined);
     if (unknown.length > 0)
       return yield* new CliError({ message: `Unknown MCP server ${unknown.join(", ")}. Choose ${MCP_SERVER_CHOICE}.` });
-    // Deduplicate after resolving aliases such as `x-search`.
+    // Deduplicate after resolving the old `search` alias.
     return [...new Set(values.flatMap((value) => mcpServerNamed(value) ?? []))];
   });
 

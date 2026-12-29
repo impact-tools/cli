@@ -49,7 +49,7 @@ export const saveMcpSettings = Effect.fn("saveMcpSettings")(
   mapPlatformError("Cannot save the MCP settings"),
 );
 
-/** The servers launches add; an `IMPACT_MCP` list (`context7,search`, or empty) overrides the saved ones. */
+/** The servers launches add; an `IMPACT_MCP` list (`context7,x-search`, or empty) overrides the saved ones. */
 export const enabledMcpServers = Effect.map(readMcpSettings, (settings): readonly McpServer[] => {
   const override = process.env.IMPACT_MCP;
   if (override === undefined) return settings.enabled;
