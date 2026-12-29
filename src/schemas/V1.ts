@@ -314,6 +314,8 @@ export const V1Key = Schema.Struct({
     expires_at: Schema.NullOr(Schema.String),
     /** The model ids the key may call; null for every model. */
     allowed_models: Schema.NullOr(Schema.Array(Schema.String)),
+    /** Required by older clients. Retired client keys cannot authenticate. */
+    is_client: Schema.Boolean,
   }),
 });
 export type V1Key = typeof V1Key.Type;
