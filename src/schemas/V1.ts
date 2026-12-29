@@ -314,8 +314,6 @@ export const V1Key = Schema.Struct({
     expires_at: Schema.NullOr(Schema.String),
     /** The model ids the key may call; null for every model. */
     allowed_models: Schema.NullOr(Schema.Array(Schema.String)),
-    /** Whether the key is a client key, issued from someone else's balance. */
-    is_client: Schema.Boolean,
   }),
 });
 export type V1Key = typeof V1Key.Type;

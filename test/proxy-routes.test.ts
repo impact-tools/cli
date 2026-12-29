@@ -13,10 +13,10 @@ import { codexProxy, route } from "@/clients/codex/Proxy.ts";
 import { CODEX_ROUTES } from "@/clients/codex/Routes.ts";
 import { loopbackCertificate } from "@/clients/codex/Tls.ts";
 
-const server = join(import.meta.dirname, "../../packages/server/src/v1");
-const gateway = join(import.meta.dirname, "../../packages/gateway/src/providers/chatgpt/Native.ts");
-const hasServerSources = existsSync(server) && existsSync(gateway);
-const ROUTE_FILES = ["Routes.ts", "ReadRoutes.ts", "NativeRoutes.ts", "GeminiRoutes.ts", "ResellerRoutes.ts"];
+const server = join(import.meta.dirname, "../../packages/server/src/pipeline/ingress");
+const codex = join(import.meta.dirname, "../../packages/sub2api/src/codex/turns/Native.ts");
+const hasServerSources = existsSync(join(import.meta.dirname, "../../packages/server/package.json"));
+const ROUTE_FILES = ["Routes.ts", "ReadRoutes.ts", "NativeRoutes.ts", "GeminiRoutes.ts"];
 /** The namespaces Impact's API, the Gemini API's own version and Codex's native protocols live under. */
 const API_PATH = /^\/(?:v1|v1beta|backend-api\/codex|api\/codex)\//;
 
@@ -31,7 +31,7 @@ const literals = (source: string, name: string) => {
  * over the `${prefix}` and `${endpoint}` lists the modules iterate.
  */
 const serverRoutes = () => {
-  const context = literals(readFileSync(gateway, "utf8"), "CODEX_CONTEXT_ENDPOINTS");
+  const context = literals(readFileSync(codex, "utf8"), "CODEX_CONTEXT_ENDPOINTS");
   const routes = new Set<string>();
   for (const file of ROUTE_FILES) {
     const source = readFileSync(join(server, file), "utf8");
@@ -74,8 +74,7 @@ const CLOSED_CODEX_ROUTES: Readonly<Record<string, string>> = {
   "/v1/alpha/*": "server-side context management is off on Impact",
   "/v1/pricing/new-api": "a public price list for trackers; no client calls it",
   "/v1/dashboard/billing/*": "balance probes of New API and one-api relays; no client calls them",
-  "/v1/key": "a reseller's client key reads its own balance; no client calls it",
-  "/v1/reseller/*": "a reseller's provisioning API, called with a management key from its own server",
+  "/v1/key": "Codex reads its usage elsewhere",
   "/backend-api/codex/alpha/*": "server-side context management is off on Impact",
 };
 
@@ -85,7 +84,7 @@ const closedBy = (closed: Readonly<Record<string, string>>, path: string) =>
 const sample = (path: string) => path.replace(/\/:\w+/g, "/gpt-6.1-sol");
 
 describe.skipIf(!hasServerSources)("proxy routes against the server", () => {
-  // The standalone CLI repository has no sibling server or gateway sources. Vitest still evaluates
+  // The standalone CLI repository has no sibling server or sub2api sources. Vitest still evaluates
   // the suite body while registering skipped tests, so avoid reading those optional files here.
   const routes = hasServerSources ? serverRoutes() : [];
 
